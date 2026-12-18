@@ -552,7 +552,7 @@ func (p *Power) Snapshot() status.Status {
 	return st
 }
 
-// ---- HTTP adapters, mounted by Homelab ----
+// ---- HTTP adapters, mounted by Site ----
 
 // WakeHandler serves POST /wake, the UI's Wake.
 func (p *Power) WakeHandler() http.Handler {

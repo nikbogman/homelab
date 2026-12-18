@@ -63,7 +63,7 @@ var hostLabel = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
 
 // Reserved are the first path segments the hub program serves itself on the
 // homelab node: its endpoints and the UI's pages. A path route can't start
-// with one. hub.NewHomelab refuses to mount anything not listed here, so the
+// with one. hub.NewSite refuses to mount anything not listed here, so the
 // list can't fall behind what hub serves.
 var Reserved = []string{"/wake", "/suspend", "/settings", "/status", "/agent", "/static", "/apps", "/activity", "/system"}
 

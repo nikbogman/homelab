@@ -34,7 +34,7 @@ hub is always on, so a push to a hub Stack deploys within minutes. See
 Code: [`internal/hub/`](../../internal/hub), entrypoint [`cmd/hub/`](.).
 [`power.go`](../../internal/hub/power.go) is compute's power state (Wake,
 Reachable, Suspend, history, the switches and the state file);
-[`homelab.go`](../../internal/hub/homelab.go) is the homelab node (the UI, the
+[`site.go`](../../internal/hub/site.go) is what the homelab node serves (the UI, the
 endpoints below and path routes); [`router.go`](../../internal/hub/router.go)
 proxies the routes; [`jobs.go`](../../internal/hub/jobs.go) watches
 homelab-jobs. `GET /status` is [`internal/status`](../../internal/status/status.go),

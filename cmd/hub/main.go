@@ -57,13 +57,13 @@ func main() {
 
 	// "homelab.tail1234.ts.net." -> "tail1234.ts.net", for the routes' URLs.
 	_, domain, _ := strings.Cut(strings.TrimSuffix(tsStatus.Self.DNSName, "."), ".")
-	homelab, err := hub.NewHomelab(hub.HomelabConfig{
+	site, err := hub.NewSite(hub.SiteConfig{
 		Hostname: cfg.Hostname, Domain: domain, BindHost: cfg.BindHost, Routes: rs, Power: power, Docker: docker,
 	})
 	if err != nil {
 		log.Fatal(err)
 	}
-	for _, r := range homelab.HostnameRoutes {
+	for _, r := range site.HostnameRoutes {
 		log.Printf("hub route %s on tsnet host %s -> %s", r.Route.Name, r.Route.Name, r.Route.Upstream)
 		go func() { log.Fatal(hub.ServeHostname(r.Route, cfg.TsnetDir, r.Handler)) }()
 	}
@@ -73,11 +73,11 @@ func main() {
 	}
 
 	log.Printf("hub serving https://%s on the tailnet", cfg.Hostname)
-	go func() { log.Fatal(hub.ServeNode(node, false, homelab)) }()
+	go func() { log.Fatal(hub.ServeNode(node, false, site)) }()
 	// Loopback too, for /wake from a shell on the hub (no identity there).
 	addr := net.JoinHostPort(cfg.BindHost, cfg.Port)
 	log.Printf("hub listening on %s", addr)
-	go func() { log.Fatal(http.ListenAndServe(addr, homelab)) }()
+	go func() { log.Fatal(http.ListenAndServe(addr, site)) }()
 
 	// hub's own stacks (deploys/hub), synced like compute's. hub is always on,
 	// so a push reaches them within cfg.Update.Every.

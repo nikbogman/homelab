@@ -14,9 +14,9 @@ import (
 	"github.com/nikbogman/homelab/internal/tailnet"
 )
 
-func newHomelab(t *testing.T, p *Power, rs routes.Routes) *Homelab {
+func newSite(t *testing.T, p *Power, rs routes.Routes) *Site {
 	t.Helper()
-	h, err := NewHomelab(HomelabConfig{Hostname: "homelab", Domain: "tail1.ts.net", BindHost: "127.0.0.1", Routes: rs, Power: p,
+	h, err := NewSite(SiteConfig{Hostname: "homelab", Domain: "tail1.ts.net", BindHost: "127.0.0.1", Routes: rs, Power: p,
 		Docker: hubdocker.New(noopLogger{})}) // mounts /agent/*; never runs docker here
 	if err != nil {
 		t.Fatal(err)
@@ -37,7 +37,7 @@ func serve(h http.Handler, method, path, remote, identity string) *httptest.Resp
 
 func TestWakeNeedsATailnetCallerOrLoopback(t *testing.T) {
 	compute := &fakeCompute{}
-	h := newHomelab(t, newPower(t, PowerConfig{Sender: compute}), routes.Routes{})
+	h := newSite(t, newPower(t, PowerConfig{Sender: compute}), routes.Routes{})
 	if rec := serve(h, "POST", "/wake", "10.0.0.5:1", ""); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("no identity: %d", rec.Code)
 	}
@@ -55,29 +55,29 @@ func TestWakeNeedsATailnetCallerOrLoopback(t *testing.T) {
 	}
 }
 
-func TestNewHomelabRefusesOffTailnetBindHost(t *testing.T) {
-	_, err := NewHomelab(HomelabConfig{BindHost: "0.0.0.0", Power: newPower(t, PowerConfig{})})
+func TestNewSiteRefusesOffTailnetBindHost(t *testing.T) {
+	_, err := NewSite(SiteConfig{BindHost: "0.0.0.0", Power: newPower(t, PowerConfig{})})
 	var bindErr *tailnet.BindOffTailnetError
 	if !errors.As(err, &bindErr) {
 		t.Fatalf("got %v, want *tailnet.BindOffTailnetError", err)
 	}
 }
 
-func TestNewHomelabRefusesARouteNamedLikeItself(t *testing.T) {
-	_, err := NewHomelab(HomelabConfig{Hostname: "homelab", BindHost: "127.0.0.1", Power: newPower(t, PowerConfig{}),
+func TestNewSiteRefusesARouteNamedLikeItself(t *testing.T) {
+	_, err := NewSite(SiteConfig{Hostname: "homelab", BindHost: "127.0.0.1", Power: newPower(t, PowerConfig{}),
 		Routes: routes.Routes{Routes: []routes.Route{{Name: "homelab", Upstream: "http://x:1"}}}})
 	if err == nil || !strings.Contains(err.Error(), "own hostname") {
 		t.Fatalf("got %v", err)
 	}
 }
 
-func TestEverythingHomelabServesIsReserved(t *testing.T) {
+func TestEverythingTheSiteServesIsReserved(t *testing.T) {
 	defer func() {
 		if r := recover(); r != nil {
 			t.Fatal(r) // a new endpoint or page is missing from routes.Reserved
 		}
 	}()
-	newHomelab(t, newPower(t, PowerConfig{}), routes.Routes{})
+	newSite(t, newPower(t, PowerConfig{}), routes.Routes{})
 	mustPanic := func() {
 		defer func() {
 			if recover() == nil {
@@ -96,7 +96,7 @@ func TestPathRoutesAndStatus(t *testing.T) {
 		Routes: []routes.Route{{Name: "api", Path: "/api", Upstream: stack.URL, IdleMinutes: 5}, {Name: "immich", Upstream: "http://10.0.0.2:2283", Wake: true}},
 		Stacks: []routes.Stack{{Name: "immich"}},
 	}
-	h := newHomelab(t, newPower(t, PowerConfig{}), rs)
+	h := newSite(t, newPower(t, PowerConfig{}), rs)
 	if rec := serve(h, "GET", "/api/v1", "10.0.0.5:1", "nik@github"); rec.Body.String() != "api /v1" {
 		t.Fatalf("path route: %d %q", rec.Code, rec.Body.String())
 	}

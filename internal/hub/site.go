@@ -15,8 +15,8 @@ import (
 	"github.com/nikbogman/homelab/ui"
 )
 
-// HomelabConfig is everything the homelab node serves.
-type HomelabConfig struct {
+// SiteConfig is everything the homelab node serves.
+type SiteConfig struct {
 	Hostname string // the homelab node's name; no route may take it
 	// Domain is the tailnet's DNS domain ("tail1234.ts.net"), for the routes'
 	// URLs on the UI. Empty leaves them empty.
@@ -29,11 +29,11 @@ type HomelabConfig struct {
 	Docker   *hubdocker.Watch // nil: no agent and no hub projects
 }
 
-// Homelab is the homelab node's handler: the UI, the control endpoints
+// Site is the homelab node's handler: the UI, the control endpoints
 // (/wake, /suspend, /settings, /status, /agent/*) and the path routes. Every
 // path it serves itself is in routes.Reserved, so a path route can never
 // shadow one or be shadowed.
-type Homelab struct {
+type Site struct {
 	mux     *http.ServeMux
 	power   *Power
 	router  *router
@@ -60,11 +60,11 @@ func (m reservedMux) Handle(pattern string, h http.Handler) {
 	m.ServeMux.Handle(pattern, h)
 }
 
-func NewHomelab(c HomelabConfig) (*Homelab, error) {
+func NewSite(c SiteConfig) (*Site, error) {
 	if err := tailnet.AssertTailnetOnlyBind(c.BindHost); err != nil {
 		return nil, err
 	}
-	h := &Homelab{
+	h := &Site{
 		mux: http.NewServeMux(), power: c.Power, router: &router{power: c.Power},
 		stacks: c.Routes.Stacks, docker: c.Docker, started: time.Now(),
 	}
@@ -111,10 +111,10 @@ func NewHomelab(c HomelabConfig) (*Homelab, error) {
 	return h, nil
 }
 
-func (h *Homelab) ServeHTTP(w http.ResponseWriter, r *http.Request) { h.mux.ServeHTTP(w, r) }
+func (h *Site) ServeHTTP(w http.ResponseWriter, r *http.Request) { h.mux.ServeHTTP(w, r) }
 
 // Status is GET /status, and what the UI's pages are built from.
-func (h *Homelab) Status() status.Status {
+func (h *Site) Status() status.Status {
 	st := h.power.Snapshot()
 	st.Routes = h.router.statuses()
 	st.Stacks = append([]routes.Stack{}, h.stacks...)

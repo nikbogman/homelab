@@ -1,5 +1,5 @@
 // Package status is GET /status: everything the UI shows, as the hub program
-// assembles it (hub.Homelab.Status) and the UI's pages read it (package ui),
+// assembles it (hub.Site.Status) and the UI's pages read it (package ui),
 // in-process, as one value. JSON is only for GET /status and hub's state file.
 package status
 
