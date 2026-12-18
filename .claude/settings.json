@@ -6,27 +6,5 @@
       "Read(*.key)",
       "Read(~/.ssh/**)"
     ]
-  },
-  "hooks": {
-    "PreToolUse": [
-      {
-        "matcher": "Bash|Grep",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "/home/nikbogman/.local/bin/graphify hook-guard search"
-          }
-        ]
-      },
-      {
-        "matcher": "Read|Glob",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "/home/nikbogman/.local/bin/graphify hook-guard read"
-          }
-        ]
-      }
-    ]
   }
 }
