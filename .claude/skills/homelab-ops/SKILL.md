@@ -1,6 +1,6 @@
 ---
 name: homelab-ops
-description: Operate homelab from the Windows dev machine. Use when testing or building homelab's Go code, waking or suspending compute, shipping a hub/compute/runner release, running a task Deploy, deploying homelab-jobs or adding its tokens, adding a runner stack stack, or redrawing the architecture diagram.
+description: Operate homelab from the Windows dev machine. Use when testing or building homelab's Go code, waking or suspending compute, shipping a hub/compute/runner release, running a task Deploy, deploying homelab-jobs or adding its tokens, adding a runner stack, or redrawing the architecture diagram.
 ---
 
 # Operating homelab
@@ -22,7 +22,7 @@ EOF
 MSYS_NO_PATHCONV=1 wsl.exe -d Debian -e sh /mnt/c/.../run.sh
 ```
 
-- **Tests:** always in WSL. On Windows, `internal/hub` (Linux-only WoL syscall) and `internal/compute` (path separators) fail for reasons unrelated to your change.
+- **Tests:** `go vet ./... && go test ./...` passes on Windows too; WSL is the Linux check, like CI.
 - **Builds:** `GOOS=linux go build ./...` works on Windows for a quick check.
 - **gofmt:** the worktree has CRLF (`core.autocrlf=true`). Check with `tr -d '\r' < f | gofmt -d`.
 

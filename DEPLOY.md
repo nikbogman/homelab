@@ -20,7 +20,7 @@ unit files, environment and secrets. After that:
 Per-service deploy details:
 [hub](cmd/hub/README.md),
 [compute](cmd/compute/README.md),
-[ui](ui/README.md#deployment). Vocabulary is in
+[ui](ui/README.md). Vocabulary is in
 [`CONTEXT.md`](CONTEXT.md).
 
 ## Setup
@@ -80,7 +80,7 @@ or hub's stacks, so run `task stacks` and `task hub-program` separately, the
 latter from a clean release tag (anything else pins the binary; see
 Releases).
 
-hub's stacks (Home Assistant) are in deploys' `hub/` folder and deploy on a
+hub's stacks (Home Assistant, the coding agent) are in deploys' `hub/` folder and deploy on a
 push, like compute's.
 
 ### Rebuilding hub after a reflash
@@ -153,8 +153,9 @@ docker run -d --name hub-test --privileged --cgroupns=host \
 HUB_HOST=hub-test HUB_SSH_USER=root task hub-program
 ```
 
-`tailscale serve` fails in a container that isn't on the tailnet; everything
-before it is exercised.
+Whatever needs the tailnet (the compute program's `tailscale serve`, the hub
+program's tsnet nodes) fails in a container that isn't on it; everything before
+it is exercised.
 
 Bind-address enforcement and the system's other limitations are in
 [`DESIGN.md`](DESIGN.md#known-limitations).

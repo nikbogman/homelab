@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="ui/icons/logo.svg" width="88" alt="">
+<img src="ui/static/icons/logo.svg" width="88" alt="">
 
 # homelab
 
@@ -26,7 +26,7 @@ My home server, which sleeps until an app or a job needs it and deploys my apps 
 - **Secrets in git, encrypted.** Each stack's secrets are SOPS-encrypted for two age keys, the dev machine's and its own machine's, and decrypted only where they're used.
 - **Self-updating, with rollback.** Tagging a release ships both programs: each device installs the new binary on its own, and puts the old one back if the new one won't start.
 - **One hostname per app, tailnet only.** Every app gets `https://<app>.<tailnet>.ts.net`, with TLS and the caller's identity from Tailscale. A firewall lets only hub reach an app's port on the LAN.
-- **A control page.** homelab, the UI, shows the server as a chip: its cores light up while it's awake, and its pins count down to suspend. Pages for Home (state, why it woke, Wake and Suspend, hub's memory), Apps (each stack, its status and settings), Activity (two days of wakes, suspends and finished Jobs) and System (both machines' hardware, memory and disk, plus the auto-wake and auto-suspend switches).
+- **A control page.** homelab, the UI, shows the server as a chip: its cores light up while it's awake, and its pins count down to suspend. Pages for Home (state, why it woke, Wake and Suspend, hub's memory), Apps (each stack, its status and settings), Activity (two days of wakes, suspends and finished Jobs), Agent (the coding agent on hub: its state, what it did, Stop and Start) and System (both machines' hardware, memory and disk, plus the auto-wake and auto-suspend switches).
 
 ## How it works
 

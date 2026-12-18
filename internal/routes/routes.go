@@ -30,8 +30,8 @@ type Route struct {
 }
 
 // Stack is one folder of the stacks repo and the services its compose file
-// declares: what the repo says should run, never what Docker reports. The UI
-// draws one honeycomb cell per service.
+// declares: what the repo says should run, never what Docker reports, for
+// the UI's Apps page.
 type Stack struct {
 	Name     string    `json:"name"`
 	Services []Service `json:"services"`

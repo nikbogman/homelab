@@ -6,7 +6,6 @@
 - hub and compute update themselves from GitHub releases: tag `vX.Y.Z` on `main` and push the tag to ship one. A `task` deploy from anything but a clean release tag pins that binary.
 - New Go service: `cmd/<name>/` + `internal/<name>/`, plus a task in `Taskfile.yml` that calls `_service`.
 
-
 ## Domain docs
 
 - Vocabulary: `CONTEXT.md` (single context). Name domain concepts by its terms, never the synonyms it lists under _Avoid_. A missing term is either invented language or a real gap; raise gaps for `/domain-modeling`.

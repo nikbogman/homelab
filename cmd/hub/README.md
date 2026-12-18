@@ -79,7 +79,7 @@ A path route removed from the file is gone on the next start.
 | `upstream` | Not set by hand: `http://<host_ip>:<published>` of `service`'s first port. That port must be bound to compute's LAN IP, never `0.0.0.0`. |
 | `public` | `true` publishes the route's hostname on Funnel, with no identity check. `false` accepts tailnet callers only; the route's tsnet node looks the caller up and sets the identity header. |
 | `wake` | `true` sends WoL and holds the request while compute is asleep. `false` returns 502 while it's asleep. |
-| `stacks` | Top level, not set by hand: every stack in the repo, routed or not, with its services' `name` and `image`. Only for the UI's honeycomb. |
+| `stacks` | Top level, not set by hand: every stack in the repo, routed or not, with its services' `name` and `image`. Only for the UI's Apps page. |
 
 ## Environment
 
@@ -98,10 +98,10 @@ machine; `task hub-program` passes them to the unit. Bold variables are required
 | `HUB_PORT` | Loopback listen port (default `5000`), for `/wake` and `/suspend` from hub itself (a shell, or a Stack's backup job). |
 | `STACKS_DIR` | hub's folder in the deploys clone (the deploy sets `/srv/deploys/hub`). Unset turns hub's stack sync off. |
 | `SOPS_AGE_KEY_FILE` | hub's age key, for its Stacks' `secrets.env` (the deploy sets `/etc/hub/age.key`). |
-| `HUB_BIND` | `/wake` bind address (default `127.0.0.1`). Must be loopback or tailnet. The deploy never sets it. |
+| `HUB_BIND` | Bind address of the plain-HTTP listener on `HUB_PORT` (default `127.0.0.1`). Must be loopback or tailnet. The deploy never sets it. |
 | `HUB_ROUTES` | Routes file path (default `/etc/hub/routes.json`). The deploy never sets it. |
 | `HUB_TSNET_DIR` | Where each hostname route keeps its tsnet node state (default `/var/lib/hub/tsnet`). Losing it makes every route re-join as a new device. |
-| `HUB_STATE_FILE` | Saved switches and auto-wake flag (default `/var/lib/hub/state.json`). The deploy never sets it. |
+| `HUB_STATE_FILE` | Saved switches, auto-wake flag and 48h of compute's history for the UI (default `/var/lib/hub/state.json`). The deploy never sets it. |
 | `UPDATE_MINUTES` | How often to poll the compute program's routes and GitHub's latest release (default `2`). |
 | `RELEASE_URL` | Where releases come from (default `https://github.com/nikbogman/homelab`). Empty turns binary updates off. |
 | `TS_AUTHKEY` | Read by tsnet when a route's node first joins the tailnet; `task hub-program` passes `TAILSCALE_AUTH_KEY`. Use a reusable key, since each route is its own node. Not needed after the first start. |
@@ -132,7 +132,3 @@ own tsnet node (`$HUB_HOSTNAME`) and one per hostname route, all under
 `$HUB_TSNET_DIR`. Funnel must be enabled in the tailnet policy for public
 routes. See
 [`DEPLOY.md`](../../DEPLOY.md).
-
-Replacing the old homelab and gate units on hub, once:
-`task cleanup DEVICE=HUB OLD=homelab`, `task cleanup DEVICE=HUB OLD=gate`,
-then `task hub-program`.

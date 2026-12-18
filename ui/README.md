@@ -31,8 +31,9 @@ One bottom tab bar. Each page needs the caller's tailnet identity, like
 
 ## How it works
 
-- [`ui.go`](ui.go) reads the hub program's `GET /status` body (the same JSON the
-  endpoint serves) into a model per page; [`templates/pages.html`](templates/pages.html)
+- [`ui.go`](ui.go) turns the hub program's status (the same
+  [`status.Status`](../internal/status/status.go) that `GET /status` serves,
+  read in-process) into a model per page; [`templates/pages.html`](templates/pages.html)
   renders it. Awake periods, the lit pins and how each event reads are in
   [`marks.go`](marks.go), with the chip, squares and icons. Times are in
   hub's time zone. Tests: `go test ./ui`.

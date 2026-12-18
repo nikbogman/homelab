@@ -28,7 +28,19 @@ reintroduce a full shutdown.
 Userspace freezes mid-request: no FIN, no 503, just silence. Clients stall
 until their own timeout; on resume the handler finishes the work and answers a
 socket nobody is reading. A non-idempotent request can therefore run twice if
-the client retries after the next Wake. Not fixed yet.
+the client retries after the next Wake. Not fixed yet. Two systemd-side fixes,
+neither of which makes the compute program learn about Docker (inhibitors are
+held per command, so they suit one-shot jobs, not always-up containers):
+
+- **Seconds of grace**: run the job under `systemd-inhibit --mode=delay
+  --what=sleep`, and raise `InhibitDelayMaxSec` (default 5s) in `logind.conf`.
+  Suspend waits for the job, then proceeds anyway once the cap expires.
+- **Refuse while busy**: run the job under `systemd-inhibit --what=sleep`
+  (block mode) and add `--check-inhibitors=yes` to `DefaultSuspendCommand`;
+  `systemctl suspend` defaults to `auto`, which honors block inhibitors only
+  when invoked from a TTY. The UI already shows the resulting 500 as a failed
+  Suspend. Pair it with `CombinedOutput()` in `suspend.go` so the log can tell
+  busy from broken.
 
 ## Stack sync
 

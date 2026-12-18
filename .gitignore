@@ -8,7 +8,6 @@ __pycache__/
 node_modules/
 dist/
 
-
 # Personal Claude Code permission overrides, e.g. SSH/Docker-context access
 /.claude/settings.local.json
 
