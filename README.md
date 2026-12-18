@@ -30,14 +30,14 @@ My home server, which sleeps until an app or a job needs it and deploys my apps 
 
 ## How it works
 
-![Architecture, left to right: a phone or laptop on the tailnet sends a request to the hub program (1), which sends compute a Wake-on-LAN packet (2) and proxies the request to its app stacks once compute answers (3); a firewall lets only hub reach those ports. The hub program also serves the homelab UI, calls the compute program for Suspend and compute's hardware (/health), and runs hub's own stacks (Home Assistant). It holds a WebSocket to homelab-jobs on Cloudflare, where apps queue Jobs that runner stacks on compute claim. Both programs pull the deploys repo from GitHub, and events go to Grafana Cloud.](docs/architecture.svg)
+![Architecture, left to right: a phone or laptop on the tailnet sends a request to the hub program (1), which sends compute a Wake-on-LAN packet (2) and proxies the request to its app stacks once compute answers (3); a firewall lets only hub reach those ports. The hub program also serves the homelab UI, calls the compute program for Suspend and compute's hardware (/health), and deploys hub's own stacks: Home Assistant, and the coding agent, a sandboxed Claude Code that reaches only the internet and connects out to Anthropic, where the phone's Claude app drives it over Remote Control. It holds a WebSocket to homelab-jobs on Cloudflare, where apps queue Jobs that runner stacks on compute claim. Both programs pull the deploys repo from GitHub, and events go to Grafana Cloud.](docs/architecture.svg)
 
 Two machines, named for their jobs: hub is always on and wakes the other, compute does the heavy work. Each runs one Go program named after it.
 
 | Machine | Hardware | Role |
 |---|---|---|
 | **compute** | Ryzen 3 3250U, 8GB RAM, Ubuntu Server, Ethernet | The server. Runs the compute program and the heavy stacks. Suspended until needed. |
-| **hub** | H96 Max TV box, Armbian, Ethernet | Always on, low power. Runs the hub program and small always-on stacks (Home Assistant). On the same LAN as compute, so its Wake-on-LAN broadcast lands. |
+| **hub** | H96 Max TV box, Armbian, Ethernet | Always on, low power. Runs the hub program and small always-on stacks (Home Assistant, the coding agent). On the same LAN as compute, so its Wake-on-LAN broadcast lands. |
 
 ### The hub program <img src="https://cdn.simpleicons.org/go/00ADD8" height="16" alt="">
 
@@ -57,7 +57,7 @@ The Go program on compute: it suspends compute, answers the health check and dep
 
 ### Stacks <img src="https://cdn.simpleicons.org/docker/2496ED" height="16" alt="">
 
-The apps: plain Compose projects in [deploys](https://github.com/nikbogman/deploys), one folder per machine. On compute, Immich and a shared Postgres (with pgvector) and Valkey; data lives under `/srv/stacks/`, and the photo library on the HDD, which spins down when idle. On hub, Home Assistant. homelab doesn't know what the apps are; it only runs them. [More](https://github.com/nikbogman/deploys/blob/main/README.md).
+The apps: plain Compose projects in [deploys](https://github.com/nikbogman/deploys), one folder per machine. On compute, Immich and a shared Postgres (with pgvector) and Valkey; data lives under `/srv/stacks/`, and the photo library on the HDD, which spins down when idle. On hub, Home Assistant and the coding agent (Claude Code in a sandbox, reached through Remote Control in the Claude app; the UI's Agent page shows and stops it). homelab doesn't know what the apps are; it only runs them. [More](https://github.com/nikbogman/deploys/blob/main/README.md).
 
 ### Jobs <img src="https://cdn.simpleicons.org/cloudflareworkers/F38020" height="16" alt="">
 

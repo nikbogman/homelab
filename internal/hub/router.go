@@ -15,6 +15,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/nikbogman/homelab/internal/agent"
 	"github.com/nikbogman/homelab/internal/httpresponse"
 	"github.com/nikbogman/homelab/internal/routes"
 	"github.com/nikbogman/homelab/internal/tailnet"
@@ -65,6 +66,7 @@ type Router struct {
 	suspendReason string
 	suspendBy     string // the login that pressed Suspend, for reason "button"
 	started       time.Time
+	agent         func() *agent.Status // nil: hub runs no agent watch
 }
 
 type routerState struct {

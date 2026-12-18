@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/nikbogman/homelab/internal/agent"
 	"github.com/nikbogman/homelab/internal/eventlog"
 	"github.com/nikbogman/homelab/internal/hub"
 	"github.com/nikbogman/homelab/internal/routes"
@@ -69,6 +70,14 @@ func main() {
 	mux.Handle("GET /status", tailnet.RequireTailnetIdentity(router.StatusHandler()))
 	// Loopback too, like /wake: hub-side jobs (a stack's backup) suspend compute after waking it.
 	mux.Handle("POST /suspend", tailnet.RequireTailnetIdentityOrLoopback(router.SuspendHandler()))
+	// The coding agent, a stack on hub (deploys hub/agent): read every 15 s
+	// for /status, and stopped or started from the UI.
+	agentWatch := agent.New(logger)
+	router.SetAgent(agentWatch.Status)
+	go agentWatch.Run(context.Background(), 15*time.Second)
+	for _, action := range []string{"stop", "start"} {
+		mux.Handle("POST /agent/"+action, tailnet.RequireTailnetIdentity(agentWatch.Control(action)))
+	}
 	// The control page itself, built from the same data as /status.
 	ui.New(router.StatusJSON).Mount(mux, tailnet.RequireTailnetIdentity)
 

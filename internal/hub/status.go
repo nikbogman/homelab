@@ -7,6 +7,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/nikbogman/homelab/internal/agent"
 	"github.com/nikbogman/homelab/internal/httpresponse"
 	"github.com/nikbogman/homelab/internal/routes"
 	"github.com/nikbogman/homelab/internal/sysinfo"
@@ -228,6 +229,15 @@ type status struct {
 	// Hub is the machine; ProgramSince is when this program (hub) started.
 	Hub          sysinfo.Info `json:"hub"`
 	ProgramSince time.Time    `json:"program_since"`
+	// Agent is the coding agent on hub (package agent), nil until it's read.
+	Agent *agent.Status `json:"agent,omitempty"`
+}
+
+// SetAgent adds the coding agent's status to GET /status.
+func (g *Router) SetAgent(status func() *agent.Status) {
+	g.statusMu.Lock()
+	defer g.statusMu.Unlock()
+	g.agent = status
 }
 
 // StatusHandler serves GET /status, everything the UI shows but Wake and
@@ -268,7 +278,11 @@ func (g *Router) status() status {
 		}
 		st.Routes = append(st.Routes, rs)
 	}
+	agentStatus := g.agent
 	g.statusMu.Unlock()
+	if agentStatus != nil {
+		st.Agent = agentStatus()
+	}
 	st.Hub = sysinfo.Read("")
 	if st.Awake != nil && *st.Awake && g.autoWoken.Load() && st.AutoSuspend {
 		t := time.Unix(0, g.idleAt.Load())

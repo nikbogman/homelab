@@ -25,7 +25,8 @@ One bottom tab bar. Each page needs the caller's tailnet identity, like
 | `/` | **Home**: compute as a chip (cores lit while awake; 16 pins count down the idle window to suspend), why it woke, Wake and Suspend, a hub tile (memory used, uptime) and an apps tile with one square per stack. |
 | `/apps` | **Apps**: each stack, its hostname, whether it wakes compute, and its state. |
 | `/apps/{name}` | One stack: Open, state, pending Jobs, last request, services, and its settings (read-only: they live in its `x-route` block in deploys). |
-| `/activity` | Today and yesterday as bars with the day's wakes and suspends, then the log: who woke compute and how fast, why it slept, Jobs finished. `?filter=compute` or `jobs`; `?yesterday=1` shows yesterday's log. |
+| `/activity` | Today and yesterday as bars with the day's wakes and suspends, then the log: who woke compute and how fast, why it slept, Jobs finished. The coding agent's commands, edits and fetches show only under `?filter=agent`; its sessions and the connections its firewall blocked show in All too. `?filter=compute`, `jobs` or `agent`; `?yesterday=1` shows yesterday's log. |
+| `/agent` | **Agent**: the coding agent on hub (deploys' `hub/agent`): its state and Remote Control's, Open in Claude, Stop and Start, its last 5 actions, memory against its cap, the sandbox firewall and what the sandbox allows. When it needs a one-time step at a terminal (sign-in, folder trust, enabling Remote Control), the command to run. |
 | `/system` | hub (hardware, memory, uptime, the program) and compute (state, last wake, hardware, disk; kept from its last awake moment while it sleeps); a gear opens `/settings`, the auto-wake and auto-suspend switches. |
 
 ## How it works
@@ -38,9 +39,17 @@ One bottom tab bar. Each page needs the caller's tailnet identity, like
 - [`static/ui.js`](static/ui.js) refetches the page every 12 s (every 2 s for
   90 s after Wake or Suspend) with `X-Partial: 1`, which returns only
   `#app`'s contents, and swaps them in when they changed. It pauses while
-  the tab is hidden.
+  the tab is hidden, and never swaps under a finger.
+- **Like an app**: links between pages fetch the next page the same way and
+  swap `#app` (`history.pushState`), so the tab bar stays put and Back
+  returns to where the page was scrolled; anything else is a normal load.
+  Pulling down from the top refreshes (the installed app has no browser to
+  do it, and `overscroll-behavior` turns a browser's own off). No tap
+  flash, no double-tap zoom delay, a pressed state on everything tappable.
 - **Wake and Suspend** post to the hub program's `/wake` and `/suspend` (hub
   calls compute for the suspend). **The switches** post to `/settings`.
+  **The agent's Stop and Start** post to `/agent/stop` and `/agent/start`;
+  Stop asks first.
   Failures show in a line above the tabs.
 - **Motion**: only while waking, the chip's cores pulse yellow; reduced
   motion turns it off.

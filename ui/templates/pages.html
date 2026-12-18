@@ -15,6 +15,7 @@
     <script src="/static/ui.js?v={{v}}" defer></script>
   </head>
   <body>
+    <div id="pull" aria-hidden="true">{{icon "refresh" 20}}</div>
     <div id="app">{{template "app" .}}</div>
     <p id="action-error" role="alert" hidden></p>
   </body>
@@ -30,6 +31,7 @@
   {{if eq .Page "apps"}}{{template "apps" .}}
   {{else if eq .Page "app"}}{{template "app-page" .}}
   {{else if eq .Page "activity"}}{{template "activity" .}}
+  {{else if eq .Page "agent"}}{{template "agent" .}}
   {{else if eq .Page "system"}}{{template "system" .}}
   {{else if eq .Page "settings"}}{{template "settings" .}}
   {{else}}{{template "home" .}}{{end}}
@@ -41,7 +43,7 @@
 
 {{define "state"}}<span class="state state-{{.}}">{{square . 10}}{{stateWord .}}</span>{{end}}
 
-{{define "meter"}}<span class="meter" role="img" aria-label="{{.Used}} of {{.Total}} GB used"><span style="width:{{printf "%.1f" .Percent}}%"></span></span>{{end}}
+{{define "meter"}}<span class="meter" role="img" aria-label="{{.Used}} of {{.Total}} {{.Unit}} used"><span style="width:{{printf "%.1f" .Percent}}%"></span></span>{{end}}
 
 {{define "home"}}
 <section class="panel hero">
@@ -70,7 +72,68 @@
     <span class="squares" role="img" aria-label="apps:{{range .Apps}} {{.Name}} {{.Word}},{{end}}">{{range $i, $a := .Apps}}{{if lt $i 6}}<span class="sq-cell">{{square $a.Kind 24}}<span class="mono">{{short $a.Name}}</span></span>{{end}}{{end}}</span>
     <span class="meta">{{.AppsLine}}</span>
   </a>
+  {{with .Agent}}{{if .Present}}<a class="panel tile" href="/agent">
+    <span class="tile-head"><span>{{icon "agent" 16}}agent</span></span>
+    <span class="state state-{{.Kind}}">{{square .Kind 10}}{{.Word}}</span>
+    {{with .Mem}}<span><span class="tile-big mono">{{.Used}}</span><span class="meta"> of {{.Total}} MB</span></span>{{template "meter" .}}{{end}}
+    {{if not .Firewall}}<span class="meta bad">firewall down</span>{{else if .Up}}<span class="meta">up {{.Up}}</span>{{end}}
+  </a>{{end}}{{end}}
 </div>
+{{end}}
+
+{{define "agent"}}
+<h1 class="page-title">Agent</h1>
+{{with .Agent}}{{if .Present}}
+<section class="panel hero">
+  <div class="hero-text">
+    <h2>Claude Code</h2>
+    <span class="state state-{{.Kind}}" aria-live="polite">{{square .Kind 10}}{{.Word}}</span>
+    <span class="meta">{{if .Up}}up {{.Up}} · {{end}}Remote Control {{.Remote}}</span>
+  </div>
+  {{if .URL}}<a class="btn btn-solid" href="{{.URL}}" target="_blank" rel="noopener">Open in Claude{{icon "open" 18}}</a>{{end}}
+  <div class="actions">
+    <button type="button" class="btn{{if .CanStop}} btn-line{{end}}" data-post="/agent/stop" data-busy="Stopping…" data-confirm="Stop the agent? Its session ends; files in /work stay."{{if not .CanStop}} disabled{{end}}>Stop</button>
+    <button type="button" class="btn{{if .CanStart}} btn-go{{end}}" data-post="/agent/start" data-busy="Starting…"{{if not .CanStart}} disabled{{end}}>Start</button>
+  </div>
+  <p class="meta">Stop ends the container and its session. Files in /work stay.</p>
+</section>
+{{if .Fix}}<section class="panel attention">
+  <h2>It needs you once</h2>
+  <p class="meta">{{.Fix}} The agent picks it up within 30 s.</p>
+  <code class="mono command">{{.FixCommand}}</code>
+</section>{{end}}
+<section>
+  <h2>Session</h2>
+  <dl class="facts">
+    <dt>Remote Control</dt><dd>{{.Remote}}{{if .URL}}, as homelab in the Claude app{{end}}</dd>
+    {{with .Started}}<dt>Started</dt><dd><span class="mono">{{.}}</span></dd>{{end}}
+    <dt>Container</dt><dd><span class="mono">{{.Container}}</span>, user node</dd>
+    {{with .Mem}}<dt>Memory</dt><dd>{{.Used}} of {{.Total}} MB{{template "meter" .}}</dd>{{end}}
+  </dl>
+  {{if .Mem}}<p class="meta">Docker stops it at the cap, so Home Assistant keeps its memory.</p>{{end}}
+</section>
+<section>
+  <h2>Last 5 actions</h2>
+  {{if .Actions}}<ol class="list log" aria-label="Last 5 actions">{{template "log" .Actions}}</ol>
+  <a class="row" href="/activity?filter=agent"><span>See all in Activity</span>{{icon "next" 16}}</a>
+  {{else}}<p class="meta">Nothing in the last 48 h. Its commands, edits and fetches show here, and anything its firewall blocks.</p>{{end}}
+</section>
+<section>
+  <h2>Sandbox</h2>
+  <dl class="facts">
+    <dt>Firewall</dt><dd>{{if .Firewall}}<span class="state state-up">{{square "up" 10}}active</span>{{else}}<span class="state bad">{{square "unknown" 10}}down: the agent won’t start</span>{{end}}</dd>
+  </dl>
+  <ul class="rules">
+    <li>{{icon "yes" 16}}Reach the internet</li>
+    <li class="no">{{icon "no" 16}}Reach the LAN or the tailnet</li>
+    <li class="no">{{icon "no" 16}}Reach hub itself: SSH, Home Assistant</li>
+    <li class="no">{{icon "no" 16}}Write outside /work and its home folder</li>
+    <li class="no">{{icon "no" 16}}Run as root, or control Docker</li>
+    <li class="no">{{icon "no" 16}}Use more than its memory cap or 2 CPUs</li>
+  </ul>
+  <p class="meta">Set in the deploys repo, in <span class="mono">hub/agent/compose.yml</span>; a push applies it.</p>
+</section>
+{{else}}<p class="meta">No agent on hub. It’s the <span class="mono">hub/agent</span> stack in the deploys repo; it shows here once it runs.</p>{{end}}{{end}}
 {{end}}
 
 {{define "apps"}}

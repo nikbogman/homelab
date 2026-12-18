@@ -6,6 +6,8 @@ import (
 	"math"
 	"strings"
 	"time"
+
+	"github.com/nikbogman/homelab/internal/agent"
 )
 
 // What the pages compute from GET /status: awake spans, the chip's pins,
@@ -89,6 +91,33 @@ func pinsLit(sleepsAt *time.Time, idleWindowSeconds float64, now time.Time) int 
 type line struct {
 	At                          time.Time
 	Kind, Filter, Title, Detail string
+	quiet                       bool // only under its own filter, not All: the agent's commands, edits and fetches
+}
+
+// agentLine is one of the coding agent's actions, or a connection its
+// firewall blocked.
+func agentLine(a agent.Action) line {
+	l := line{At: a.At, Filter: "agent", Kind: "unknown", Title: a.Title, Detail: a.Detail, quiet: true}
+	switch a.Kind {
+	case "blocked":
+		l.Kind, l.quiet = "blocked", false
+	case "session":
+		l.quiet = false
+	case "cmd":
+		l.Detail = "command"
+	case "edit":
+		l.Detail = map[string]string{"write": "wrote"}[a.Detail]
+		if l.Detail == "" {
+			l.Detail = "edited"
+		}
+	case "net":
+		l.Detail = map[string]string{"search": "searched the web"}[a.Detail]
+		if l.Detail == "" {
+			l.Detail = "fetched"
+		}
+	}
+	l.Detail = "agent · " + l.Detail
+	return l
 }
 
 // who turns a login like "nik@github" into "nik"; a route name stays as it is.
@@ -185,6 +214,7 @@ const (
 	cIdle = "#C9A400"
 	cDim  = "#3A3A3A"
 	cLine = "#4A4A4A"
+	cBad  = "#FF5A4F"
 )
 
 // Pins clockwise from the top-left; the last one goes dark first.
@@ -254,6 +284,8 @@ func square(kind string, size int) template.HTML {
 		return open(cIdle, ` stroke-dasharray="3 2"`)
 	case "asleep":
 		return open(cIdle, "")
+	case "blocked": // a cross, not a square: the firewall said no
+		return template.HTML(fmt.Sprintf(`<svg aria-hidden="true" width="%d" height="%d" viewBox="0 0 16 16"><path d="M3 3l10 10M13 3L3 13" stroke="%s" stroke-width="2.5"/></svg>`, size, size, cBad))
 	default:
 		return open(cLine, "")
 	}
@@ -269,6 +301,11 @@ var icons = map[string]string{
 	"gear":     `<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>`,
 	"back":     `<path d="M15 5l-7 7 7 7"/>`,
 	"open":     `<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/>`,
+	"agent":    `<rect x="5" y="8" width="14" height="12"/><path d="M12 3v5M9.5 13v2M14.5 13v2M2 12v4M22 12v4"/>`,
+	"yes":      `<path d="M4 12l5 5L20 6"/>`,
+	"no":       `<path d="M6 6l12 12M18 6L6 18"/>`,
+	"next":     `<path d="M9 5l7 7-7 7"/>`,
+	"refresh":  `<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/>`,
 	"power":    `<path d="M12 3v8"/><path d="M6.5 7a8 8 0 1 0 11 0"/>`,
 }
 

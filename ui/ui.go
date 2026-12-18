@@ -1,7 +1,7 @@
 // Package ui is homelab's control page, rendered by the hub program: Go
 // templates over the same data as GET /status, plus a small script that
 // refreshes the page and sends Wake, Suspend and the switches. Pages are
-// real paths: /, /apps, /apps/{name}, /activity, /system, /settings.
+// real paths: /, /apps, /apps/{name}, /activity, /agent, /system, /settings.
 package ui
 
 import (
@@ -21,6 +21,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/nikbogman/homelab/internal/agent"
 	"github.com/nikbogman/homelab/internal/routes"
 	"github.com/nikbogman/homelab/internal/sysinfo"
 )
@@ -47,6 +48,7 @@ type Status struct {
 	ProgramSince      time.Time      `json:"program_since"`
 	Compute           *sysinfo.Info  `json:"compute"`
 	ComputeAt         time.Time      `json:"compute_at"`
+	Agent             *agent.Status  `json:"agent"`
 }
 
 type Event struct {
@@ -98,12 +100,12 @@ func New(status func() []byte) *Handler {
 
 // Mount adds the pages and /static/ to mux, each behind auth.
 // ponytail: a stack with a path route named like a page (apps, activity,
-// system, settings, static) would clash; none does.
+// agent, system, settings, static) would clash; none does.
 func (h *Handler) Mount(mux *http.ServeMux, auth func(http.Handler) http.Handler) {
 	mux.Handle("GET /static/", auth(h.static))
 	for pattern, page := range map[string]string{
 		"GET /{$}": "home", "GET /apps": "apps", "GET /apps/{name}": "app",
-		"GET /activity": "activity", "GET /system": "system", "GET /settings": "settings",
+		"GET /activity": "activity", "GET /agent": "agent", "GET /system": "system", "GET /settings": "settings",
 	} {
 		mux.Handle(pattern, auth(h.page(page)))
 	}
@@ -138,7 +140,7 @@ func (h *Handler) page(name string) http.Handler {
 	})
 }
 
-var tabs = [][3]string{{"home", "Home", "/"}, {"apps", "Apps", "/apps"}, {"activity", "Activity", "/activity"}, {"system", "System", "/system"}}
+var tabs = [][3]string{{"home", "Home", "/"}, {"apps", "Apps", "/apps"}, {"activity", "Activity", "/activity"}, {"agent", "Agent", "/agent"}, {"system", "System", "/system"}}
 
 // ---- The model the templates read ----
 
@@ -153,6 +155,7 @@ type model struct {
 	Hub              hubView
 	Activity         activity
 	Compute          computeView
+	Agent            agentView
 	AutoWake         bool
 	AutoSuspend      bool
 }
@@ -177,15 +180,71 @@ type hubView struct {
 }
 
 type meter struct {
-	Used, Total string
-	Percent     float64
+	Used, Total, Unit string
+	Percent           float64
 }
 
 func newMeter(used, total uint64) *meter {
 	if total == 0 {
 		return nil
 	}
-	return &meter{Used: gb(used), Total: gb(total), Percent: min(100, float64(used)/float64(total)*100)}
+	return &meter{Used: gb(used), Total: gb(total), Unit: "GB", Percent: min(100, float64(used)/float64(total)*100)}
+}
+
+// agentView is the coding agent on hub (/agent, and its Home tile).
+type agentView struct {
+	Present            bool
+	Kind, Word, Remote string // the state square and word; Remote Control in words
+	Up, Started        string
+	URL                string // the Remote Control session, to open in Claude
+	Mem                *meter
+	Firewall           bool
+	CanStop, CanStart  bool
+	Fix, FixCommand    string // what to do when it needs you
+	Container          string
+	Actions            []line // the last few, newest first
+}
+
+func buildAgent(st *agent.Status, now time.Time) agentView {
+	if st == nil || st.State == "missing" {
+		return agentView{}
+	}
+	a := agentView{Present: true, Container: agent.Container, Firewall: st.Firewall}
+	login := "ssh -t root@hub docker exec -it -w /work " + agent.Container + " claude"
+	switch {
+	case st.State == "stopped":
+		a.Kind, a.Word, a.Remote = "unknown", "stopped", "off"
+	case st.State != "running":
+		a.Kind, a.Word, a.Remote = "unknown", "restarting", "off"
+	case st.Remote == "connected":
+		a.Kind, a.Word, a.Remote = "up", "connected", "connected"
+		a.URL = st.SessionURL
+	case st.Remote == "signed_out":
+		a.Kind, a.Word, a.Remote = "asleep", "needs sign-in", "signed out"
+		a.Fix, a.FixCommand = "Sign in to Claude once from a terminal, with /login. It stays signed in after that.", login
+	case st.Remote == "untrusted":
+		a.Kind, a.Word, a.Remote = "asleep", "needs trust", "waiting for folder trust"
+		a.Fix, a.FixCommand = "Open Claude once from a terminal and trust /work.", login
+	case st.Remote == "not_enabled":
+		a.Kind, a.Word, a.Remote = "asleep", "needs a yes", "not enabled"
+		a.Fix, a.FixCommand = "Run Remote Control once from a terminal and answer y.", "ssh -t root@hub docker exec -it -w /work "+agent.Container+" claude remote-control"
+	default:
+		a.Kind, a.Word, a.Remote = "unknown", "starting", "starting"
+	}
+	if st.State == "running" {
+		a.Up = duration(now.Sub(st.StartedAt))
+		a.Started = clock(st.StartedAt)
+		if st.MemLimit > 0 {
+			a.Mem = &meter{Used: strconv.Itoa(int(st.MemUsed >> 20)), Total: strconv.Itoa(int(st.MemLimit >> 20)), Unit: "MB",
+				Percent: min(100, float64(st.MemUsed)/float64(st.MemLimit)*100)}
+		}
+	}
+	for i := len(st.Actions) - 1; i >= 0 && len(a.Actions) < 5; i-- {
+		a.Actions = append(a.Actions, agentLine(st.Actions[i]))
+	}
+	a.CanStop = st.State != "stopped"
+	a.CanStart = st.State == "stopped" && st.Firewall
+	return a
 }
 
 type bar struct {
@@ -244,6 +303,7 @@ func build(st Status, now time.Time, page, appName string, q url.Values) model {
 		m.Activity = buildActivity(st, now, known, awake, q)
 	}
 	m.Compute = buildCompute(st, now, state)
+	m.Agent = buildAgent(st.Agent, now)
 	return m
 }
 
@@ -385,10 +445,10 @@ func buildActivity(st Status, now time.Time, known, awake bool, q url.Values) ac
 	today := startOfDay(now)
 	yesterday := today.AddDate(0, 0, -1)
 	a := activity{Filter: q.Get("filter"), ShowOlder: q.Get("yesterday") != ""}
-	if a.Filter != "compute" && a.Filter != "jobs" {
+	if a.Filter != "compute" && a.Filter != "jobs" && a.Filter != "agent" {
 		a.Filter = "all"
 	}
-	a.Filters = [][2]string{{"all", "All"}, {"compute", "compute"}, {"jobs", "Jobs"}}
+	a.Filters = [][2]string{{"all", "All"}, {"compute", "compute"}, {"jobs", "Jobs"}, {"agent", "agent"}}
 	day := func(name string, from, to time.Time) bar {
 		b := bar{Name: name}
 		var spans []span
@@ -428,9 +488,18 @@ func buildActivity(st Status, now time.Time, known, awake bool, q url.Values) ac
 		a.Summary = "awake " + duration(awakeFor(awakeSpans(st.Events, awake, st.Since, today, now))) + " today · " +
 			strconv.Itoa(wakes) + " wake" + plural(wakes) + " · " + strconv.Itoa(sleeps) + " suspend" + plural(sleeps)
 	}
-	for i := len(st.Events) - 1; i >= 0; i-- {
-		l := eventLine(st.Events[i])
-		if a.Filter != "all" && l.Filter != a.Filter {
+	var lines []line
+	for _, e := range st.Events {
+		lines = append(lines, eventLine(e))
+	}
+	if st.Agent != nil {
+		for _, x := range st.Agent.Actions {
+			lines = append(lines, agentLine(x))
+		}
+	}
+	sort.SliceStable(lines, func(i, j int) bool { return lines[i].At.After(lines[j].At) })
+	for _, l := range lines {
+		if a.Filter == "all" && l.quiet || a.Filter != "all" && l.Filter != a.Filter {
 			continue
 		}
 		if l.At.Before(today) {

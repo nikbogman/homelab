@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nikbogman/homelab/internal/agent"
 	"github.com/nikbogman/homelab/internal/routes"
 	"github.com/nikbogman/homelab/internal/sysinfo"
 )
@@ -119,6 +120,7 @@ func TestPagesRender(t *testing.T) {
 			"/activity?yesterday=1":    "Today",
 			"/system":                  "AMD Ryzen 3 3250U · 8 GB · Ubuntu 26.04 LTS",
 			"/settings":                "Auto-suspend",
+			"/agent":                   "No agent on hub",
 			"/static/style.css":        "--ground",
 			"/static/ui.js":            "X-Partial",
 			"/static/site.webmanifest": "homelab",
@@ -143,5 +145,67 @@ func TestHeroAsleepSaysWhyAndHowFast(t *testing.T) {
 	_, body := get(t, mux, "/", false)
 	if !strings.Contains(body, ", idle") || !strings.Contains(body, "opening an app wakes it in ~7 s") {
 		t.Fatalf("asleep hero: %s", body)
+	}
+}
+
+func TestAgentPage(t *testing.T) {
+	started := time.Now().Add(-42 * time.Minute)
+	page := func(a agent.Status) string {
+		var st Status
+		json.Unmarshal(fakeStatus(false), &st)
+		st.Agent = &a
+		b, _ := json.Marshal(st)
+		mux := http.NewServeMux()
+		New(func() []byte { return b }).Mount(mux, func(h http.Handler) http.Handler { return h })
+		_, body := get(t, mux, "/agent", false)
+		_, home := get(t, mux, "/", false)
+		return body + home
+	}
+	for _, c := range []struct {
+		st   agent.Status
+		want []string
+	}{
+		{agent.Status{State: "running", StartedAt: started, MemUsed: 410 << 20, MemLimit: 640 << 20, Firewall: true, Remote: "connected", SessionURL: "https://claude.ai/code/session_1"},
+			[]string{"connected", "Open in Claude", "https://claude.ai/code/session_1", "410 of 640 MB", "up 42 min", `href="/agent"`}},
+		{agent.Status{State: "running", StartedAt: started, Firewall: true, Remote: "signed_out"},
+			[]string{"needs sign-in", "It needs you once", "docker exec -it -w /work agent-agent-1 claude"}},
+		{agent.Status{State: "stopped", Firewall: true}, []string{"stopped", `data-post="/agent/start" data-busy="Starting…">`}},
+		{agent.Status{State: "stopped"}, []string{"down: the agent won’t start", "firewall down", `data-post="/agent/start" data-busy="Starting…" disabled`}},
+	} {
+		body := page(c.st)
+		for _, w := range c.want {
+			if !strings.Contains(body, w) {
+				t.Errorf("%+v: want %q", c.st, w)
+			}
+		}
+	}
+}
+
+func TestAgentActions(t *testing.T) {
+	now := time.Now()
+	var st Status
+	json.Unmarshal(fakeStatus(false), &st)
+	st.Agent = &agent.Status{State: "running", Firewall: true, Actions: []agent.Action{
+		{At: now.Add(-9 * time.Minute), Kind: "session", Title: "session started"},
+		{At: now.Add(-8 * time.Minute), Kind: "cmd", Title: "go test ./..."},
+		{At: now.Add(-7 * time.Minute), Kind: "blocked", Title: "connect 192.168.0.196:5432", Detail: "blocked by the sandbox firewall"},
+		{At: now.Add(-6 * time.Minute), Kind: "edit", Title: "/work/a.go", Detail: "edit"},
+	}}
+	b, _ := json.Marshal(st)
+	mux := http.NewServeMux()
+	New(func() []byte { return b }).Mount(mux, func(h http.Handler) http.Handler { return h })
+	_, page := get(t, mux, "/agent", false)
+	if !strings.Contains(page, "Last 5 actions") || strings.Index(page, "/work/a.go") > strings.Index(page, "go test ./...") {
+		t.Errorf("agent page: newest first")
+	}
+	_, agentLog := get(t, mux, "/activity?filter=agent", false)
+	_, all := get(t, mux, "/activity", false)
+	for _, w := range []string{"go test ./...", "connect 192.168.0.196:5432", "agent · edited", "session started"} {
+		if !strings.Contains(agentLog, w) {
+			t.Errorf("agent filter: want %q", w)
+		}
+	}
+	if strings.Contains(all, "go test ./...") || !strings.Contains(all, "connect 192.168.0.196:5432") || !strings.Contains(all, "session started") {
+		t.Errorf("All: blocked connections and sessions, not every command")
 	}
 }
