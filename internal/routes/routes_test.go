@@ -29,7 +29,10 @@ func TestLoadRoutesPathRules(t *testing.T) {
 		`{"name":"a","path":"/","upstream":"http://x:1"}`:                "path must",
 		`{"name":"a","path":"a","upstream":"http://x:1"}`:                "path must",
 		`{"name":"a","path":"/a/","upstream":"http://x:1"}`:              "path must",
-		`{"name":"a","path":"/wake","upstream":"http://x:1"}`:            "path must",
+		`{"name":"a","path":"/wake","upstream":"http://x:1"}`:            "hub's own",
+		`{"name":"a","path":"/agent","upstream":"http://x:1"}`:           "hub's own",
+		`{"name":"a","path":"/static/x","upstream":"http://x:1"}`:        "hub's own",
+		`{"name":"a","path":"/agents","upstream":"http://x:1"}`:          "",
 		`{"name":"a","path":"/a","upstream":"http://x:1","public":true}`: "can't be public",
 	} {
 		f := filepath.Join(t.TempDir(), "routes.json")
@@ -45,5 +48,20 @@ func TestLoadRoutesPathRules(t *testing.T) {
 		{"name":"b","path":"/a","upstream":"http://x:2"}]}`), 0o644)
 	if _, err := Load(f); err == nil || !strings.Contains(err.Error(), "used twice") {
 		t.Errorf("duplicate path: got %v", err)
+	}
+}
+
+func TestProbeAddrDefaultsPort(t *testing.T) {
+	for in, want := range map[string]string{
+		"http://192.168.0.196:2283": "192.168.0.196:2283",
+		"http://compute":            "compute:80",
+		"https://compute":           "compute:443",
+	} {
+		if got := (Routes{Routes: []Route{{Upstream: in}}}).ProbeAddr(); got != want {
+			t.Errorf("%s: got %s, want %s", in, got, want)
+		}
+	}
+	if (Routes{}).ProbeAddr() != "" {
+		t.Error("no routes, no probe")
 	}
 }

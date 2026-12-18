@@ -9,7 +9,6 @@ import (
 	"crypto/sha256"
 	"embed"
 	"encoding/hex"
-	"encoding/json"
 	"html/template"
 	"io/fs"
 	"log"
@@ -21,67 +20,32 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nikbogman/homelab/internal/agent"
-	"github.com/nikbogman/homelab/internal/hubstacks"
+	"github.com/nikbogman/homelab/internal/hubdocker"
 	"github.com/nikbogman/homelab/internal/routes"
-	"github.com/nikbogman/homelab/internal/sysinfo"
+	"github.com/nikbogman/homelab/internal/status"
 )
 
 //go:embed static templates
 var files embed.FS
 
-// Status is GET /status as the pages read it.
-type Status struct {
-	Awake             *bool             `json:"awake"`
-	Since             time.Time         `json:"since"`
-	WokenBy           string            `json:"woken_by"`
-	LastWakeSeconds   float64           `json:"last_wake_seconds"`
-	Events            []Event           `json:"events"`
-	SleepsAt          *time.Time        `json:"sleeps_at"`
-	IdleWindowSeconds float64           `json:"idle_window_seconds"`
-	WakePending       bool              `json:"wake_pending"`
-	AutoWake          bool              `json:"wake"`
-	AutoSuspend       bool              `json:"suspend"`
-	Routes            []Route           `json:"routes"`
-	Stacks            []routes.Stack    `json:"stacks"`
-	JobsPending       map[string]int    `json:"jobs_pending"`
-	Hub               sysinfo.Info      `json:"hub"`
-	ProgramSince      time.Time         `json:"program_since"`
-	Compute           *sysinfo.Info     `json:"compute"`
-	ComputeAt         time.Time         `json:"compute_at"`
-	Agent             *agent.Status     `json:"agent"`
-	HubStacks         []hubstacks.Stack `json:"hub_stacks"`
-	ProgramMem        uint64            `json:"program_mem"`
-}
-
-type Event struct {
-	At      time.Time `json:"at"`
-	Type    string    `json:"type"`
-	By      string    `json:"by"`
-	Seconds float64   `json:"seconds"`
-	Reason  string    `json:"reason"`
-	Stack   string    `json:"stack"`
-	Count   int       `json:"count"`
-}
-
-type Route struct {
-	Name        string     `json:"name"`
-	URL         string     `json:"url"`
-	Wake        bool       `json:"wake"`
-	LastRequest *time.Time `json:"last_request"`
-}
+// The pages read hub's status as it is, in-process: no copy of its shape.
+type (
+	Status = status.Status
+	Event  = status.Event
+	Route  = status.Route
+)
 
 // Handler serves the pages and their static files.
 type Handler struct {
-	status  func() []byte // GET /status's body
+	status  func() Status // the same as GET /status
 	now     func() time.Time
 	tmpl    *template.Template
 	static  http.Handler
 	version string // of the static files, so a new release isn't served from cache
 }
 
-func New(status func() []byte) *Handler {
-	h := &Handler{status: status, now: time.Now}
+func New(st func() Status) *Handler {
+	h := &Handler{status: st, now: time.Now}
 	sum := sha256.New()
 	for _, f := range []string{"static/style.css", "static/ui.js"} {
 		b, _ := files.ReadFile(f)
@@ -101,10 +65,14 @@ func New(status func() []byte) *Handler {
 	return h
 }
 
+// Mux is where Mount adds the pages: an *http.ServeMux, or hub's, which
+// keeps every path under routes.Reserved so no path route can clash.
+type Mux interface {
+	Handle(pattern string, handler http.Handler)
+}
+
 // Mount adds the pages and /static/ to mux, each behind auth.
-// ponytail: a stack with a path route named like a page (apps, activity,
-// agent, system, settings, static) would clash; none does.
-func (h *Handler) Mount(mux *http.ServeMux, auth func(http.Handler) http.Handler) {
+func (h *Handler) Mount(mux Mux, auth func(http.Handler) http.Handler) {
 	mux.Handle("GET /static/", auth(h.static))
 	for pattern, page := range map[string]string{
 		"GET /{$}": "home", "GET /apps": "apps", "GET /apps/{name}": "app",
@@ -118,12 +86,7 @@ func (h *Handler) Mount(mux *http.ServeMux, auth func(http.Handler) http.Handler
 // contents, which ui.js swaps in on each refresh.
 func (h *Handler) page(name string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		var st Status
-		if err := json.Unmarshal(h.status(), &st); err != nil {
-			http.Error(w, "hub status: "+err.Error(), http.StatusInternalServerError)
-			return
-		}
-		m := build(st, h.now(), name, r.PathValue("name"), r.URL.Query())
+		m := build(h.status(), h.now(), name, r.PathValue("name"), r.URL.Query())
 		if name == "app" && m.App == nil {
 			w.WriteHeader(http.StatusNotFound)
 		}
@@ -217,12 +180,11 @@ type agentView struct {
 	MemNote            string
 }
 
-func buildAgent(st *agent.Status, now time.Time) agentView {
+func buildAgent(st *hubdocker.Agent, now time.Time) agentView {
 	if st == nil || st.State == "missing" {
 		return agentView{}
 	}
-	a := agentView{Present: true, Container: agent.Container, Firewall: st.Firewall}
-	login := "ssh -t root@hub docker exec -it -w /work " + agent.Container + " claude"
+	a := agentView{Present: true, Container: hubdocker.AgentContainer, Firewall: st.Firewall}
 	switch {
 	case st.State == "stopped":
 		a.Kind, a.Word, a.Remote = "unknown", "stopped", "off"
@@ -233,15 +195,15 @@ func buildAgent(st *agent.Status, now time.Time) agentView {
 		a.URL = st.SessionURL
 	case st.Remote == "signed_out":
 		a.Kind, a.Word, a.Remote = "asleep", "needs sign-in", "signed out"
-		a.Fix, a.FixCommand = "Sign in to Claude once from a terminal, with /login. It stays signed in after that.", login
 	case st.Remote == "untrusted":
 		a.Kind, a.Word, a.Remote = "asleep", "needs trust", "waiting for folder trust"
-		a.Fix, a.FixCommand = "Open Claude once from a terminal and trust /work.", login
 	case st.Remote == "not_enabled":
 		a.Kind, a.Word, a.Remote = "asleep", "needs a yes", "not enabled"
-		a.Fix, a.FixCommand = "Run Remote Control once from a terminal and answer y.", "ssh -t root@hub docker exec -it -w /work "+agent.Container+" claude remote-control"
 	default:
 		a.Kind, a.Word, a.Remote = "unknown", "starting", "starting"
+	}
+	if st.State == "running" {
+		a.Fix, a.FixCommand = hubdocker.Fix(st.Remote)
 	}
 	if st.State == "running" {
 		a.Up = duration(now.Sub(st.StartedAt))

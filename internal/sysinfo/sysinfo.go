@@ -85,3 +85,14 @@ func parseUptime(text string) float64 {
 	s, _ := strconv.ParseFloat(first, 64)
 	return s
 }
+
+// ProgramMem is this process's resident memory, from /proc/self/status.
+func ProgramMem() uint64 {
+	for _, line := range strings.Split(readFile("/proc/self/status"), "\n") {
+		if rest, ok := strings.CutPrefix(line, "VmRSS:"); ok {
+			kb, _ := strconv.ParseUint(strings.TrimSuffix(strings.TrimSpace(rest), " kB"), 10, 64)
+			return kb << 10
+		}
+	}
+	return 0
+}

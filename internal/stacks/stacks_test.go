@@ -103,7 +103,7 @@ func TestStackSync(t *testing.T) {
 	if env, _ := os.ReadFile(filepath.Join(clone, "compute", "a", ".env")); string(env) != "SECRET=1\n" {
 		t.Fatalf("a/.env = %q", env)
 	}
-	if !strings.Contains(strings.Join(calls, "\n"), "docker compose -f a/compose.yml up -d --remove-orphans") {
+	if !strings.Contains(strings.Join(calls, "\n"), "docker compose -p a -f a/compose.yml up -d --remove-orphans") {
 		t.Fatalf("calls=%v", calls)
 	}
 

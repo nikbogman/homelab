@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net"
 	"strings"
-	"syscall"
 )
 
 const (
@@ -57,25 +56,7 @@ func (s *WakeOnLanSender) Send(macAddress string) error {
 		return err
 	}
 	defer conn.Close()
-
-	udpConn, ok := conn.(*net.UDPConn)
-	if !ok {
-		return fmt.Errorf("expected *net.UDPConn, got %T", conn)
-	}
-	rawConn, err := udpConn.SyscallConn()
-	if err != nil {
-		return err
-	}
-	// SO_BROADCAST must be set explicitly, or the kernel refuses to send.
-	var setsockoptErr error
-	if err := rawConn.Control(func(fd uintptr) {
-		setsockoptErr = syscall.SetsockoptInt(int(fd), syscall.SOL_SOCKET, syscall.SO_BROADCAST, 1)
-	}); err != nil {
-		return err
-	}
-	if setsockoptErr != nil {
-		return setsockoptErr
-	}
+	// No SO_BROADCAST here: Go's net sets it on every UDP socket.
 
 	dest, err := net.ResolveUDPAddr("udp4", fmt.Sprintf("%s:%d", s.broadcastAddress, s.port))
 	if err != nil {

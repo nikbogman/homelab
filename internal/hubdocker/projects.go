@@ -1,23 +1,17 @@
-// Package hubstacks reads hub's own Stacks (deploys hub/) from Docker for the
-// UI: whether each is up, and how much memory its containers use. The UI
-// splits hub's memory by them and raises an alert when one is down.
-package hubstacks
+package hubdocker
 
 import (
 	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
-	"os"
-	"os/exec"
 	"sort"
-	"strconv"
 	"strings"
-	"time"
 )
 
-// Stack is one Compose project on hub.
-type Stack struct {
+// Project is one Compose project running on hub: one of hub's Stacks as
+// Docker reports it, where the glossary's Stack is what deploys says.
+type Project struct {
 	Name    string `json:"name"`
 	Up      bool   `json:"up"`
 	Status  string `json:"status,omitempty"` // Docker's words for its worst container, e.g. "Exited (137) 4 minutes ago"
@@ -28,23 +22,19 @@ type container struct {
 	ID, Names, State, Status, Labels string
 }
 
-// Read lists hub's Compose projects. A stack is up when a container of it
-// runs and none has failed: exited non-zero, restarting, dead or
+// readProjects lists hub's Compose projects. A project is up when a container of
+// it runs and none has failed: exited non-zero, restarting, dead or
 // unhealthy. A one-shot container that exited 0 (a seed) is fine.
-func Read(ctx context.Context) []Stack {
-	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
-	defer cancel()
-	out, err := exec.CommandContext(ctx, "docker", "ps", "-a", "--no-trunc", "--format", "{{json .}}").Output()
+func (w *Watch) readProjects(ctx context.Context) []Project {
+	out, err := w.run(ctx, "docker", "ps", "-a", "--no-trunc", "--format", "{{json .}}")
 	if err != nil {
 		return nil
 	}
-	return parse(out, func(id string) uint64 {
-		return readUint("/sys/fs/cgroup/system.slice/docker-" + id + ".scope/memory.current")
-	})
+	return parseProjects(out, func(id string) uint64 { return readUint(w.scope(id) + "memory.current") })
 }
 
-func parse(ps []byte, mem func(id string) uint64) []Stack {
-	byName := map[string]*Stack{}
+func parseProjects(ps []byte, mem func(id string) uint64) []Project {
+	byName := map[string]*Project{}
 	running := map[string]bool{}
 	sc := bufio.NewScanner(bytes.NewReader(ps))
 	sc.Buffer(nil, 1<<20)
@@ -59,7 +49,7 @@ func parse(ps []byte, mem func(id string) uint64) []Stack {
 		}
 		s := byName[project]
 		if s == nil {
-			s = &Stack{Name: project, Up: true}
+			s = &Project{Name: project, Up: true}
 			byName[project] = s
 		}
 		if c.State == "running" {
@@ -72,7 +62,7 @@ func parse(ps []byte, mem func(id string) uint64) []Stack {
 			s.Up, s.Status = false, c.Status
 		}
 	}
-	out := make([]Stack, 0, len(byName))
+	out := make([]Project, 0, len(byName))
 	for name, s := range byName {
 		if !running[name] && s.Up {
 			s.Up, s.Status = false, "stopped"
@@ -91,22 +81,4 @@ func label(labels, key string) string {
 		}
 	}
 	return ""
-}
-
-func readUint(path string) uint64 {
-	b, _ := os.ReadFile(path)
-	n, _ := strconv.ParseUint(strings.TrimSpace(string(b)), 10, 64)
-	return n
-}
-
-// ProgramMem is this process's resident memory, from /proc/self/status.
-func ProgramMem() uint64 {
-	b, _ := os.ReadFile("/proc/self/status")
-	for _, line := range strings.Split(string(b), "\n") {
-		if rest, ok := strings.CutPrefix(line, "VmRSS:"); ok {
-			kb, _ := strconv.ParseUint(strings.TrimSuffix(strings.TrimSpace(rest), " kB"), 10, 64)
-			return kb << 10
-		}
-	}
-	return 0
 }

@@ -1,9 +1,14 @@
-// Package agent watches the coding agent, a Stack on hub (deploys hub/agent):
-// whether its container runs, its memory against its cap, whether its
-// sandbox firewall is up, and whether Claude's Remote Control is connected.
-// It reads them from Docker, the container's cgroup and its log, and stops and
-// starts the container for the UI.
-package agent
+// Package hubdocker watches hub's Docker for the UI: every Compose project on
+// hub (projects.go), and the one app homelab knows by name, the coding agent
+// (deploys hub/agent): whether its container runs, its memory against its
+// cap, whether its sandbox firewall is up, and whether Claude's Remote
+// Control is connected. It reads them from Docker, the containers' cgroups
+// and logs, and stops and starts the agent's container for the UI.
+//
+// The names below, the hook's log path and the firewall's log prefix
+// (actions.go), and the wording of `claude remote-control` (marks) are
+// coupled to deploys hub/agent and to Claude Code; they live only here.
+package hubdocker
 
 import (
 	"bufio"
@@ -22,14 +27,14 @@ import (
 	"github.com/nikbogman/homelab/internal/tailnet"
 )
 
-// The stack's containers, as Compose names them (project agent).
+// The agent stack's containers, as Compose names them (project agent).
 const (
-	Container = "agent-agent-1"
-	firewall  = "agent-firewall-1"
+	AgentContainer = "agent-agent-1"
+	firewall       = "agent-firewall-1"
 )
 
-// Status is the agent as GET /status reports it.
-type Status struct {
+// Agent is the coding agent as GET /status reports it.
+type Agent struct {
 	State     string    `json:"state"` // running, restarting, stopped or missing
 	StartedAt time.Time `json:"started_at,omitzero"`
 	MemUsed   uint64    `json:"mem_used,omitempty"`  // bytes
@@ -50,18 +55,20 @@ type logger interface {
 	SendEvent(eventType, outcome string, identity *string, extra map[string]any)
 }
 
-// Watch keeps a Status current. The zero value isn't usable; use New.
+// Watch keeps hub's projects and the agent current. The zero value isn't
+// usable; use New.
 type Watch struct {
 	logger logger
 	// run runs a command (docker, journalctl): stdout and stderr together, in
 	// the order written.
 	run    func(ctx context.Context, name string, args ...string) ([]byte, error)
-	cgroup string // where the container's cgroup lives, docker-<id>.scope
+	cgroup string // where containers' cgroups live, docker-<id>.scope
 	home   string // the agent's home volume on hub, once found
 
-	mu   sync.Mutex
-	st   *Status
-	kick chan struct{}
+	mu       sync.Mutex
+	agent    *Agent
+	projects []Project
+	kick     chan struct{}
 }
 
 func New(l logger) *Watch {
@@ -74,19 +81,26 @@ func command(ctx context.Context, name string, args ...string) ([]byte, error) {
 	return exec.CommandContext(ctx, name, args...).CombinedOutput()
 }
 
-// Status is the latest read, nil before the first.
-func (w *Watch) Status() *Status {
+// Agent is the latest read of the agent, nil before the first.
+func (w *Watch) Agent() *Agent {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	return w.st
+	return w.agent
 }
 
-// Run reads the agent every `every`, and at once after Stop or Start.
+// Projects is the latest read of hub's Compose projects, nil before the first.
+func (w *Watch) Projects() []Project {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.projects
+}
+
+// Run reads Docker every `every`, and at once after the agent's Stop or Start.
 func (w *Watch) Run(ctx context.Context, every time.Duration) {
 	for {
-		st := w.read(ctx)
+		ag, ps := w.read(ctx), w.readProjects(ctx)
 		w.mu.Lock()
-		w.st = st
+		w.agent, w.projects = ag, ps
 		w.mu.Unlock()
 		select {
 		case <-ctx.Done():
@@ -107,10 +121,10 @@ type inspected struct {
 	}
 }
 
-func (w *Watch) read(ctx context.Context) *Status {
-	st := &Status{State: "missing"}
+func (w *Watch) read(ctx context.Context) *Agent {
+	st := &Agent{State: "missing"}
 	// One JSON object per line; a missing container is an error line instead.
-	out, _ := w.run(ctx, "docker", "inspect", "--format", "{{json .}}", Container, firewall)
+	out, _ := w.run(ctx, "docker", "inspect", "--format", "{{json .}}", AgentContainer, firewall)
 	id := ""
 	sc := bufio.NewScanner(bytes.NewReader(out))
 	sc.Buffer(nil, 1<<20)
@@ -122,7 +136,7 @@ func (w *Watch) read(ctx context.Context) *Status {
 		switch strings.TrimPrefix(c.Name, "/") {
 		case firewall:
 			st.Firewall = c.State.Status == "running" && c.State.Health != nil && c.State.Health.Status == "healthy"
-		case Container:
+		case AgentContainer:
 			id, st.StartedAt = c.ID, c.State.StartedAt
 			switch c.State.Status {
 			case "running", "restarting":
@@ -136,13 +150,16 @@ func (w *Watch) read(ctx context.Context) *Status {
 	if st.State != "running" {
 		return st
 	}
-	dir := w.cgroup + "/docker-" + id + ".scope/"
+	dir := w.scope(id)
 	st.MemUsed = readUint(dir + "memory.current")
 	st.MemLimit = readUint(dir + "memory.max") // "max" (no cap) reads as 0
-	logs, _ := w.run(ctx, "docker", "logs", "--tail", "40", Container)
+	logs, _ := w.run(ctx, "docker", "logs", "--tail", "40", AgentContainer)
 	st.Remote, st.SessionURL = remote(string(logs))
 	return st
 }
+
+// scope is a container's cgroup directory, with a trailing slash.
+func (w *Watch) scope(id string) string { return w.cgroup + "/docker-" + id + ".scope/" }
 
 func readUint(path string) uint64 {
 	b, _ := os.ReadFile(path)
@@ -176,6 +193,21 @@ func remote(logs string) (state, url string) {
 	return state, url
 }
 
+// Fix is what to do, once, at a terminal on hub when Remote Control needs a
+// person: a sentence and the command. Both empty when it needs nobody.
+func Fix(remote string) (what, command string) {
+	login := "ssh -t root@hub docker exec -it -w /work " + AgentContainer + " claude"
+	switch remote {
+	case "signed_out":
+		return "Sign in to Claude once from a terminal, with /login. It stays signed in after that.", login
+	case "untrusted":
+		return "Open Claude once from a terminal and trust /work.", login
+	case "not_enabled":
+		return "Run Remote Control once from a terminal and answer y.", login + " remote-control"
+	}
+	return "", ""
+}
+
 // Control serves POST /agent/stop and /agent/start. Start refuses unless the
 // firewall is up: `docker start` skips Compose's wait for it, and the
 // agent must never run without its sandbox.
@@ -187,7 +219,7 @@ func (w *Watch) Control(action string) http.Handler {
 			http.Error(rw, "the agent's firewall isn't up; redeploy the agent stack", http.StatusConflict)
 			return
 		}
-		out, err := w.run(r.Context(), "docker", action, Container)
+		out, err := w.run(r.Context(), "docker", action, AgentContainer)
 		select {
 		case w.kick <- struct{}{}:
 		default:

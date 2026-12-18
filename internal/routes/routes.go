@@ -3,9 +3,11 @@ package routes
 import (
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/url"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -59,6 +61,51 @@ type Routes struct {
 
 var hostLabel = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
 
+// Reserved are the first path segments the hub program serves itself on the
+// homelab node: its endpoints and the UI's pages. A path route can't start
+// with one. hub.NewHomelab refuses to mount anything not listed here, so the
+// list can't fall behind what hub serves.
+var Reserved = []string{"/wake", "/suspend", "/settings", "/status", "/agent", "/static", "/apps", "/activity", "/system"}
+
+// FirstSegment is "/apps" for "/apps/immich", "GET /apps/{name}" or "/apps";
+// "" for the root.
+func FirstSegment(pattern string) string {
+	if _, path, ok := strings.Cut(pattern, " "); ok {
+		pattern = path
+	}
+	seg, _, _ := strings.Cut(strings.TrimPrefix(pattern, "/"), "/")
+	if seg == "" || seg == "{$}" {
+		return ""
+	}
+	return "/" + seg
+}
+
+// UpstreamAddr is the host:port a route proxies to, defaulting the port by
+// scheme.
+func UpstreamAddr(u *url.URL) string {
+	if u.Port() != "" {
+		return u.Host
+	}
+	if u.Scheme == "https" {
+		return net.JoinHostPort(u.Hostname(), "443")
+	}
+	return net.JoinHostPort(u.Hostname(), "80")
+}
+
+// ProbeAddr is the address hub dials to tell whether compute is up: the
+// first route's upstream, since every upstream is on compute. "" if there
+// are no routes.
+func (r Routes) ProbeAddr() string {
+	if len(r.Routes) == 0 {
+		return ""
+	}
+	u, err := url.Parse(r.Routes[0].Upstream)
+	if err != nil {
+		return ""
+	}
+	return UpstreamAddr(u)
+}
+
 func Load(path string) (Routes, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -97,8 +144,11 @@ func Parse(data []byte, path string) (Routes, error) {
 			return cfg, fmt.Errorf("%s: route %q: upstream must be an absolute URL", path, r.Name)
 		}
 		if r.Path != "" {
-			if !strings.HasPrefix(r.Path, "/") || r.Path == "/" || strings.HasSuffix(r.Path, "/") || r.Path == "/wake" || r.Path == "/settings" {
-				return cfg, fmt.Errorf("%s: route %q: path must look like /name, and not /wake or /settings", path, r.Name)
+			if !strings.HasPrefix(r.Path, "/") || r.Path == "/" || strings.HasSuffix(r.Path, "/") {
+				return cfg, fmt.Errorf("%s: route %q: path must look like /name", path, r.Name)
+			}
+			if seg := FirstSegment(r.Path); slices.Contains(Reserved, seg) {
+				return cfg, fmt.Errorf("%s: route %q: path %s is hub's own (%s)", path, r.Name, seg, strings.Join(Reserved, " "))
 			}
 			// Funnel is per node: turning it on for hub's own would make /wake public too.
 			if r.Public {

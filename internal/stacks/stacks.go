@@ -142,8 +142,8 @@ func (s *StackSync) changedStacks(ctx context.Context, from, to string) ([]strin
 // .env. Compose project names are the folder names.
 func (s *StackSync) apply(ctx context.Context, name string, decryptErr error, commit string) {
 	extra := map[string]any{"stack": name, "commit": commit}
-	compose := filepath.Join(name, "compose.yml")
-	if _, err := os.Stat(filepath.Join(s.Dir, compose)); errors.Is(err, os.ErrNotExist) {
+	compose := name + "/compose.yml" // relative to Dir, for docker on Linux
+	if _, err := os.Stat(filepath.Join(s.Dir, name, "compose.yml")); errors.Is(err, os.ErrNotExist) {
 		if _, err := s.run(ctx, "docker", "compose", "-p", name, "down", "--remove-orphans"); err != nil {
 			extra["error"] = err.Error()
 			s.Logger.SendEvent("stack_failed", "failed", nil, extra)
@@ -158,7 +158,7 @@ func (s *StackSync) apply(ctx context.Context, name string, decryptErr error, co
 		s.Logger.SendEvent("stack_skipped", "failed", nil, extra)
 		return
 	}
-	if _, err := s.run(ctx, "docker", "compose", "-f", compose, "up", "-d", "--remove-orphans"); err != nil {
+	if _, err := s.run(ctx, "docker", "compose", "-p", name, "-f", compose, "up", "-d", "--remove-orphans"); err != nil {
 		extra["error"] = err.Error()
 		s.Logger.SendEvent("stack_failed", "failed", nil, extra)
 		return
@@ -167,15 +167,15 @@ func (s *StackSync) apply(ctx context.Context, name string, decryptErr error, co
 }
 
 // decryptAll writes every <stack>/secrets.env, decrypted, to <stack>/.env
-// (mode 600, gitignored), only where it changed. sops finds compute's age
-// key through SOPS_AGE_KEY_FILE, from the program's unit. Returns the stacks that
+// (mode 600, gitignored), only where it changed. sops finds this machine's
+// age key through SOPS_AGE_KEY_FILE, from the program's unit. Returns the stacks that
 // failed.
 func (s *StackSync) decryptAll(ctx context.Context) map[string]error {
 	failed := map[string]error{}
 	files, _ := filepath.Glob(filepath.Join(s.Dir, "*", "secrets.env"))
 	for _, f := range files {
 		name := filepath.Base(filepath.Dir(f))
-		rel := filepath.Join(name, "secrets.env")
+		rel := name + "/secrets.env" // relative to Dir, for sops on Linux
 		plain, err := s.run(ctx, "sops", "decrypt", "--input-type", "dotenv", "--output-type", "dotenv", rel)
 		if err == nil {
 			err = writeIfChanged(filepath.Join(s.Dir, name, ".env"), plain, 0o600)

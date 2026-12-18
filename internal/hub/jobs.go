@@ -19,11 +19,8 @@ import (
 type JobsWatch struct {
 	URL, Token string // homelab-jobs and hub's token for it
 	Jobs       []routes.Job
-	Router     *Router
-	// ProbeAddr is a Stack's upstream on compute, which the Wake polls until it
-	// answers: the same one RunProbe dials.
-	ProbeAddr string
-	Client    *http.Client
+	Power      *Power
+	Client     *http.Client
 
 	// Every re-applies the last counts: keeps compute's idle deadline moving
 	// while Jobs are pending, and retries a Wake that timed out.
@@ -38,6 +35,10 @@ func (j *JobsWatch) Run(ctx context.Context) {
 	}
 	if j.Every == 0 {
 		j.Every = 30 * time.Second
+	}
+	// ponytail: Waking for Jobs needs a route to probe; every setup has one.
+	if j.Power.cfg.Probe == "" {
+		log.Print("hub: x-jobs stacks but no route to probe compute with; Jobs won't Wake it")
 	}
 	counts := make(chan map[string]int, 1)
 	go j.apply(ctx, counts)
@@ -152,60 +153,14 @@ func (j *JobsWatch) apply(ctx context.Context, counts chan map[string]int) {
 			last = p
 		case <-t.C:
 		}
-		j.Router.SetJobsPending(last)
+		j.Power.JobsPending(last)
+		// Pending Jobs count as use of compute on their Stack's behalf, like a
+		// request to a Wake route.
 		for _, job := range j.Jobs {
 			if last[job.Stack] > 0 {
-				j.Router.JobPending(job.Stack, time.Duration(job.IdleMinutes)*time.Minute, j.ProbeAddr)
+				j.Power.Use(time.Duration(job.IdleMinutes) * time.Minute)()
+				go j.Power.Awake(ctx, job.Stack, "")
 			}
 		}
 	}
-}
-
-// JobPending counts as use of compute on stack's behalf, like a request to a
-// Wake route: it pushes the idle deadline and, with auto-wake on, Wakes compute.
-func (g *Router) JobPending(stack string, idle time.Duration, probeAddr string) {
-	g.touch(idle)
-	if g.autoWake.Load() && probeAddr != "" {
-		go func() {
-			ctx, cancel := context.WithTimeout(context.Background(), g.wakeTimeout)
-			defer cancel()
-			g.awake(ctx, probeAddr, stack)
-		}()
-	}
-}
-
-// SetJobsPending records homelab-jobs' latest counts, for GET /status. A
-// Stack's count going down is Jobs finishing (done or dead), logged as a
-// "jobs" event.
-func (g *Router) SetJobsPending(p map[string]int) {
-	now := time.Now()
-	g.statusMu.Lock()
-	changed := false
-	for stack, before := range g.jobsPending {
-		if done := before - p[stack]; done > 0 {
-			g.jobsDone(stack, done, now)
-			changed = true
-		}
-	}
-	g.jobsPending = p
-	g.trimEvents(now)
-	g.statusMu.Unlock()
-	if changed {
-		g.save()
-	}
-}
-
-// jobsDone adds n to stack's latest "jobs" event if it's recent, else starts
-// one. Caller holds statusMu.
-func (g *Router) jobsDone(stack string, n int, now time.Time) {
-	evs := g.host.Events
-	for i := len(evs) - 1; i >= 0 && now.Sub(evs[i].At) < jobsCoalesce; i-- {
-		if evs[i].Type == "jobs" && evs[i].Stack == stack {
-			// Moved to the end, at now, so events stay in time order.
-			n += evs[i].Count
-			evs = append(evs[:i], evs[i+1:]...)
-			break
-		}
-	}
-	g.host.Events = append(evs, Event{At: now, Type: "jobs", Stack: stack, Count: n})
 }

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nikbogman/homelab/internal/agent"
+	"github.com/nikbogman/homelab/internal/hubdocker"
 )
 
 // What the pages compute from GET /status: awake spans, the chip's pins,
@@ -97,7 +97,7 @@ type line struct {
 
 // agentLine is one of the coding agent's actions, or a connection its
 // firewall blocked.
-func agentLine(a agent.Action) line {
+func agentLine(a hubdocker.Action) line {
 	l := line{At: a.At, Filter: "agent", Tag: "agent", Kind: "unknown", Title: a.Title, Detail: a.Detail, quiet: true}
 	switch a.Kind {
 	case "blocked":

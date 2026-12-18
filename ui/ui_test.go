@@ -1,15 +1,13 @@
 package ui
 
 import (
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/nikbogman/homelab/internal/agent"
-	"github.com/nikbogman/homelab/internal/hubstacks"
+	"github.com/nikbogman/homelab/internal/hubdocker"
 	"github.com/nikbogman/homelab/internal/routes"
 	"github.com/nikbogman/homelab/internal/sysinfo"
 )
@@ -72,7 +70,7 @@ func TestEventLines(t *testing.T) {
 	}
 }
 
-func fakeStatus(awake bool) []byte {
+func fakeStatus(awake bool) Status {
 	now := time.Now()
 	sleeps := now.Add(9 * time.Minute)
 	st := Status{
@@ -94,8 +92,7 @@ func fakeStatus(awake bool) []byte {
 	if awake {
 		st.SleepsAt = &sleeps
 	}
-	b, _ := json.Marshal(st)
-	return b
+	return st
 }
 
 func get(t *testing.T, h http.Handler, path string, partial bool) (int, string) {
@@ -112,7 +109,7 @@ func get(t *testing.T, h http.Handler, path string, partial bool) (int, string) 
 func TestPagesRender(t *testing.T) {
 	for _, awake := range []bool{true, false} {
 		mux := http.NewServeMux()
-		New(func() []byte { return fakeStatus(awake) }).Mount(mux, func(h http.Handler) http.Handler { return h })
+		New(func() Status { return fakeStatus(awake) }).Mount(mux, func(h http.Handler) http.Handler { return h })
 		for path, want := range map[string]string{
 			"/":                        "compute",
 			"/apps":                    "wakes compute",
@@ -142,7 +139,7 @@ func TestPagesRender(t *testing.T) {
 
 func TestHeroAsleepSaysWhyAndHowFast(t *testing.T) {
 	mux := http.NewServeMux()
-	New(func() []byte { return fakeStatus(false) }).Mount(mux, func(h http.Handler) http.Handler { return h })
+	New(func() Status { return fakeStatus(false) }).Mount(mux, func(h http.Handler) http.Handler { return h })
 	_, body := get(t, mux, "/", false)
 	if !strings.Contains(body, ", idle") || !strings.Contains(body, "Opening an app wakes it in ~7"+nbsp+"s") {
 		t.Fatalf("asleep hero: %s", body)
@@ -151,27 +148,25 @@ func TestHeroAsleepSaysWhyAndHowFast(t *testing.T) {
 
 func TestAgentPage(t *testing.T) {
 	started := time.Now().Add(-42 * time.Minute)
-	page := func(a agent.Status) string {
-		var st Status
-		json.Unmarshal(fakeStatus(false), &st)
+	page := func(a hubdocker.Agent) string {
+		st := fakeStatus(false)
 		st.Agent = &a
-		b, _ := json.Marshal(st)
 		mux := http.NewServeMux()
-		New(func() []byte { return b }).Mount(mux, func(h http.Handler) http.Handler { return h })
+		New(func() Status { return st }).Mount(mux, func(h http.Handler) http.Handler { return h })
 		_, body := get(t, mux, "/agent", false)
 		_, home := get(t, mux, "/", false)
 		return body + home
 	}
 	for _, c := range []struct {
-		st   agent.Status
+		st   hubdocker.Agent
 		want []string
 	}{
-		{agent.Status{State: "running", StartedAt: started, MemUsed: 410 << 20, MemLimit: 640 << 20, Firewall: true, Remote: "connected", SessionURL: "https://claude.ai/code/session_1"},
+		{hubdocker.Agent{State: "running", StartedAt: started, MemUsed: 410 << 20, MemLimit: 640 << 20, Firewall: true, Remote: "connected", SessionURL: "https://claude.ai/code/session_1"},
 			[]string{"running", "Open in Claude", "https://claude.ai/code/session_1", `<span class="hi">410</span> / 640 MB cap`, "session 42 min · Remote Control", `href="/agent"`, "idle"}},
-		{agent.Status{State: "running", StartedAt: started, Firewall: true, Remote: "signed_out"},
+		{hubdocker.Agent{State: "running", StartedAt: started, Firewall: true, Remote: "signed_out"},
 			[]string{"needs sign-in", "It needs you once", "docker exec -it -w /work agent-agent-1 claude"}},
-		{agent.Status{State: "stopped", Firewall: true}, []string{"stopped", `data-post="/agent/start" data-busy="Starting…">`}},
-		{agent.Status{State: "stopped"}, []string{"down: the agent won’t start", "firewall down", `data-post="/agent/start" data-busy="Starting…" disabled`}},
+		{hubdocker.Agent{State: "stopped", Firewall: true}, []string{"stopped", `data-post="/agent/start" data-busy="Starting…">`}},
+		{hubdocker.Agent{State: "stopped"}, []string{"down: the agent won’t start", "firewall down", `data-post="/agent/start" data-busy="Starting…" disabled`}},
 	} {
 		body := page(c.st)
 		for _, w := range c.want {
@@ -184,17 +179,15 @@ func TestAgentPage(t *testing.T) {
 
 func TestAgentActions(t *testing.T) {
 	now := time.Now()
-	var st Status
-	json.Unmarshal(fakeStatus(false), &st)
-	st.Agent = &agent.Status{State: "running", Firewall: true, Actions: []agent.Action{
+	st := fakeStatus(false)
+	st.Agent = &hubdocker.Agent{State: "running", Firewall: true, Actions: []hubdocker.Action{
 		{At: now.Add(-9 * time.Minute), Kind: "session", Title: "session started"},
 		{At: now.Add(-8 * time.Minute), Kind: "cmd", Title: "go test ./..."},
 		{At: now.Add(-7 * time.Minute), Kind: "blocked", Title: "connect 192.168.0.196:5432", Detail: "blocked by the sandbox firewall"},
 		{At: now.Add(-6 * time.Minute), Kind: "edit", Title: "/work/a.go", Detail: "edit"},
 	}}
-	b, _ := json.Marshal(st)
 	mux := http.NewServeMux()
-	New(func() []byte { return b }).Mount(mux, func(h http.Handler) http.Handler { return h })
+	New(func() Status { return st }).Mount(mux, func(h http.Handler) http.Handler { return h })
 	_, page := get(t, mux, "/agent", false)
 	if !strings.Contains(page, "Last 5 actions") || strings.Index(page, "/work/a.go") > strings.Index(page, "go test ./...") {
 		t.Errorf("agent page: newest first")
@@ -213,20 +206,18 @@ func TestAgentActions(t *testing.T) {
 
 func TestHomeAlertsAndTiles(t *testing.T) {
 	now := time.Now()
-	var st Status
-	json.Unmarshal(fakeStatus(true), &st)
+	st := fakeStatus(true)
 	st.Hub.MemTotal, st.Hub.MemAvailable = 1800<<20, 160<<20 // 91% used
 	st.ProgramMem = 40 << 20
-	st.HubStacks = []hubstacks.Stack{
+	st.HubProjects = []hubdocker.Project{
 		{Name: "homeassistant", Up: false, Status: "Exited (137) 4 minutes ago"},
 		{Name: "agent", Up: true, MemUsed: 410 << 20},
 	}
-	st.Agent = &agent.Status{State: "running", Firewall: true, Remote: "connected", Actions: []agent.Action{
+	st.Agent = &hubdocker.Agent{State: "running", Firewall: true, Remote: "connected", Actions: []hubdocker.Action{
 		{At: now.Add(-7 * time.Minute), Kind: "blocked", Title: "connect 192.168.0.196:5432"},
 	}}
-	b, _ := json.Marshal(st)
 	mux := http.NewServeMux()
-	New(func() []byte { return b }).Mount(mux, func(h http.Handler) http.Handler { return h })
+	New(func() Status { return st }).Mount(mux, func(h http.Handler) http.Handler { return h })
 	_, home := get(t, mux, "/", false)
 	for _, w := range []string{"3 need attention", "Home Assistant down", "not running · exited 4 minutes ago", "hub memory 91%", "160 MB free of 1.8 GB",
 		"agent blocked: 192.168.0.196:5432", "91% · HA down", "blocked " + clock(now.Add(-7*time.Minute)), "agent blocked"} {

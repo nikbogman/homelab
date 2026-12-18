@@ -25,7 +25,7 @@ type Updates struct {
 	RoutesFile string
 	Current    routes.Routes
 	Binary     *selfupdate.Updater // nil: routes only
-	Router     *Router
+	Power      *Power
 	Logger     EventLogger
 	Every      time.Duration
 	Client     *http.Client
@@ -50,7 +50,7 @@ func (u *Updates) Run(ctx context.Context) {
 			break
 		}
 	}
-	for deadline := time.Now().Add(time.Minute); !u.Router.Idle() && time.Now().Before(deadline); {
+	for deadline := time.Now().Add(time.Minute); !u.Power.Idle() && time.Now().Before(deadline); {
 		time.Sleep(time.Second)
 	}
 }

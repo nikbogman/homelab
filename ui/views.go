@@ -11,8 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nikbogman/homelab/internal/agent"
-	"github.com/nikbogman/homelab/internal/hubstacks"
+	"github.com/nikbogman/homelab/internal/hubdocker"
 )
 
 // The v2 page structure's parts that need more than one source: Home's
@@ -94,7 +93,7 @@ func buildHubMem(st Status) *hubMem {
 	used := total - st.Hub.MemAvailable
 	m := &hubMem{Percent: int(math.Round(float64(used) / float64(total) * 100)), Free: mb(st.Hub.MemAvailable), Used: gb(used), Total: gb(total)}
 	m.Warn = float64(used)/float64(total) >= memWarn
-	stacks := append([]hubstacks.Stack{}, st.HubStacks...)
+	stacks := append([]hubdocker.Project{}, st.HubProjects...)
 	sort.SliceStable(stacks, func(i, j int) bool { return stacks[i].MemUsed > stacks[j].MemUsed })
 	palette := []string{"#F2F2F2", "#A6A6A6", "#D4D4D4", "#8A8A8A"}
 	rest := used
@@ -225,7 +224,7 @@ func mark(kind string) template.HTML {
 }
 
 // lastBlocked is the agent's latest blocked connection within d, if any.
-func lastBlocked(st *agent.Status, now time.Time, d time.Duration) *agent.Action {
+func lastBlocked(st *hubdocker.Agent, now time.Time, d time.Duration) *hubdocker.Action {
 	if st == nil {
 		return nil
 	}
@@ -253,7 +252,7 @@ func stackDown(status string) string {
 
 func buildAlerts(st Status, now time.Time, mem *hubMem, ag agentView) []alert {
 	var out []alert
-	for _, s := range st.HubStacks {
+	for _, s := range st.HubProjects {
 		if !s.Up && s.Name != "agent" { // the agent has its own states; Stop is a choice
 			out = append(out, alert{Bad: true, Title: prettyName(s.Name) + " down", Detail: stackDown(s.Status), Href: "/system"})
 		}
@@ -282,7 +281,7 @@ func buildTiles(st Status, now time.Time, state string, mem *hubMem, ag agentVie
 			notes = append(notes, strconv.Itoa(mem.Percent)+"%")
 		}
 	}
-	for _, s := range st.HubStacks {
+	for _, s := range st.HubProjects {
 		if !s.Up && s.Name != "agent" {
 			short := map[string]string{"homeassistant": "HA"}[s.Name]
 			if short == "" {
@@ -368,7 +367,7 @@ func buildHubRows(st Status, programUp string, ag agentView) []hubRow {
 	}
 	rows := []hubRow{{Name: "hub program", Detail: detail, Up: true, Word: "up"}}
 	domain := tailnetDomain(st)
-	for _, s := range st.HubStacks {
+	for _, s := range st.HubProjects {
 		r := hubRow{Name: prettyName(s.Name), Up: s.Up, Word: "up"}
 		if s.MemUsed > 0 {
 			r.Detail = mb(s.MemUsed)
@@ -400,7 +399,7 @@ func buildHubRows(st Status, programUp string, ag agentView) []hubRow {
 	return rows
 }
 
-func actionRows(st *agent.Status, n int) []actionRow {
+func actionRows(st *hubdocker.Agent, n int) []actionRow {
 	var out []actionRow
 	if st == nil {
 		return nil

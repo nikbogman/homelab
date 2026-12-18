@@ -47,22 +47,3 @@ func TestRoutesChanged(t *testing.T) {
 		t.Fatal("unreachable compute should change nothing")
 	}
 }
-
-func TestStatePersists(t *testing.T) {
-	file := filepath.Join(t.TempDir(), "state.json")
-	g := NewRouter("http://unused", "00:11:22:33:44:55", &fakeCompute{}, noopLogger{})
-	if err := g.LoadState(file); err != nil {
-		t.Fatal(err)
-	}
-	g.autoWoken.Store(true)
-	g.autoSuspend.Store(false)
-	g.save()
-
-	g2 := NewRouter("http://unused", "00:11:22:33:44:55", &fakeCompute{}, noopLogger{})
-	if err := g2.LoadState(file); err != nil {
-		t.Fatal(err)
-	}
-	if !g2.autoWoken.Load() || g2.autoSuspend.Load() || !g2.autoWake.Load() {
-		t.Fatalf("restored woken=%v suspend=%v wake=%v", g2.autoWoken.Load(), g2.autoSuspend.Load(), g2.autoWake.Load())
-	}
-}

@@ -1,4 +1,4 @@
-package agent
+package hubdocker
 
 import (
 	"context"
@@ -55,6 +55,8 @@ func fake(t *testing.T, inspect, logs string) (*Watch, *[]string) {
 			return []byte(inspect), errors.New("exit 1") // a missing one fails the whole call
 		case "logs":
 			return []byte(logs), nil
+		case "ps":
+			return []byte(`{"ID":"abc","State":"running","Status":"Up 1 hour","Labels":"com.docker.compose.project=agent"}`), nil
 		}
 		calls = append(calls, strings.Join(args, " "))
 		return nil, nil

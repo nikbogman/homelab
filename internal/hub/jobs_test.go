@@ -2,7 +2,6 @@ package hub
 
 import (
 	"context"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -35,31 +34,19 @@ func TestJobsWatchWakesForPendingJobs(t *testing.T) {
 	}))
 	defer homelabJobs.Close()
 
-	// compute: refuses until the magic packet "resumes" it.
-	l, _ := net.Listen("tcp", "127.0.0.1:0")
-	addr := l.Addr().String()
-	l.Close()
-	compute := &fakeCompute{start: func() {
-		if l, err := net.Listen("tcp", addr); err == nil {
-			go func() {
-				for c, err := l.Accept(); err == nil; c, err = l.Accept() {
-					c.Close()
-				}
-			}()
-		}
-	}}
-	g := NewRouter("http://unused", "00:11:22:33:44:55", compute, noopLogger{})
-	g.pollEvery = 10 * time.Millisecond
-	before := g.idleAt.Load()
+	addr, start := asleepAddr(t)
+	compute := &fakeCompute{start: start}
+	p := newPower(t, PowerConfig{Sender: compute, Probe: addr})
+	before := p.idleAt.Load()
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go (&JobsWatch{
-		URL: homelabJobs.URL, Token: "gw", Router: g, ProbeAddr: addr,
+		URL: homelabJobs.URL, Token: "gw", Power: p,
 		Jobs: []routes.Job{{Stack: "unreel", IdleMinutes: 5}}, // "other" has no x-jobs here
 	}).Run(ctx)
 
-	for deadline := time.Now().Add(5 * time.Second); !g.autoWoken.Load(); time.Sleep(10 * time.Millisecond) {
+	for deadline := time.Now().Add(5 * time.Second); !p.autoWoken.Load(); time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(deadline) {
 			t.Fatal("compute never woke")
 		}
@@ -67,13 +54,13 @@ func TestJobsWatchWakesForPendingJobs(t *testing.T) {
 	if n := compute.sends.Load(); n != 1 {
 		t.Errorf("sent %d magic packets, want 1", n)
 	}
-	if g.idleAt.Load() < before+int64(4*time.Minute) {
+	if p.idleAt.Load() < before+int64(4*time.Minute) {
 		t.Error("a pending Job didn't push the idle deadline by the Stack's idle_minutes")
 	}
-	g.statusMu.Lock()
-	by, pending := g.pending.by, g.jobsPending["unreel"]
-	g.statusMu.Unlock()
-	if by != "unreel" || pending != 1 {
+	p.statusMu.Lock()
+	by := p.pending.by
+	p.statusMu.Unlock()
+	if pending := p.Snapshot().JobsPending["unreel"]; by != "unreel" || pending != 1 {
 		t.Errorf("woken by %q with %d pending, want unreel and 1", by, pending)
 	}
 }

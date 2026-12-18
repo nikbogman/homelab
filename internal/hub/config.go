@@ -7,10 +7,10 @@ import (
 	"github.com/nikbogman/homelab/internal/selfupdate"
 )
 
-// EnvConfig is Config plus everything else the hub reads from the
-// process environment.
+// EnvConfig is everything the hub program reads from the process environment.
 type EnvConfig struct {
-	Config
+	MACAddress string // compute's
+	BindHost   string // plain HTTP, for loopback callers; tailnet-only
 	Port       string
 	ComputeURL string
 	RoutesFile string
@@ -29,10 +29,8 @@ type EnvConfig struct {
 // and HOSTD_URL have no safe default, so they're required.
 func ConfigFromEnv() EnvConfig {
 	return EnvConfig{
-		Config: Config{
-			MACAddress: env.MustEnv("COMPUTE_MAC_ADDRESS"),
-			BindHost:   env.EnvOr("HUB_BIND", "127.0.0.1"),
-		},
+		MACAddress: env.MustEnv("COMPUTE_MAC_ADDRESS"),
+		BindHost:   env.EnvOr("HUB_BIND", "127.0.0.1"),
 		Port:       env.EnvOr("HUB_PORT", "5000"),
 		ComputeURL: env.MustEnv("COMPUTE_URL"),
 		RoutesFile: env.EnvOr("HUB_ROUTES", "/etc/hub/routes.json"),
