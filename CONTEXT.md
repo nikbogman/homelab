@@ -28,6 +28,22 @@ _Avoid_: comb, blackberry, server
 The Go program on compute ([`cmd/compute`](cmd/compute/README.md)): Suspend, a health check that also reports compute's hardware and disk, the routes file, and compute's Stack sync. Carries no workload traffic and never reads Docker's state: the repo alone decides what runs. Fronted by compute's own `tailscale serve`; called only by the hub program. Called hostd until v0.9.0.
 _Avoid_: hostd
 
+### In the hub program's code
+
+Names for the hub program's modules, so code and talk about it agree.
+
+**Power**:
+compute's power state as the hub program drives and sees it: Wake, Reachable, Suspend (by the UI, or once idle after an auto-wake), compute's history and the auto-wake and auto-suspend switches, saved across restarts. One module ([`internal/hub/power.go`](internal/hub/power.go)).
+_Avoid_: router (that only proxies routes)
+
+**Site**:
+Everything the homelab node serves: the UI, `/wake`, `/suspend`, `/settings`, `/status`, `/agent/*` and path routes ([`internal/hub/site.go`](internal/hub/site.go)). Its own paths are listed in `routes.Reserved`, which no path route may take.
+_Avoid_: homelab (no code object is named after the project)
+
+**Project**:
+One Compose project running on hub as Docker reports it ([`internal/hubdocker`](internal/hubdocker/projects.go)): up or not, and its memory. A Stack is what deploys says should run; a Project is what runs. `GET /status` calls them `hub_stacks`.
+_Avoid_: hub stack, for what Docker reports
+
 ### System
 
 **homelab**:

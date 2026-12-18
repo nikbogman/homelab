@@ -190,7 +190,7 @@ func TestAutoSwitches(t *testing.T) {
 		t.Fatal("suspended with auto-suspend off")
 	}
 	// Auto-wake off: Awake wakes nothing.
-	if err := p.Awake(t.Context(), "t", "127.0.0.1:1"); err != nil || compute.sends.Load() != 0 {
+	if err := p.WaitReachable(t.Context(), "t", "127.0.0.1:1"); err != nil || compute.sends.Load() != 0 {
 		t.Fatalf("auto-wake off: %v, %d packets", err, compute.sends.Load())
 	}
 }

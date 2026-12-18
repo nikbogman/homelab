@@ -35,13 +35,20 @@ const (
 // kernel log: the newest maxActions within actionsKept, oldest first.
 func (w *Watch) actions(ctx context.Context, now time.Time) []Action {
 	var out []Action
-	if w.home == "" {
-		if b, err := w.run(ctx, "docker", "volume", "inspect", "--format", "{{.Mountpoint}}", "agent_home"); err == nil {
-			w.home = strings.TrimSpace(string(b))
+	// Run and Control both read, so home is under mu.
+	w.mu.Lock()
+	home := w.home
+	w.mu.Unlock()
+	if home == "" {
+		if b, err := w.run(ctx, "docker", "volume", "inspect", "--format", "{{.Mountpoint}}", homeVolume); err == nil {
+			home = strings.TrimSpace(string(b))
+			w.mu.Lock()
+			w.home = home
+			w.mu.Unlock()
 		}
 	}
-	if w.home != "" {
-		out = append(out, hookLog(tail(w.home+"/"+actionsFile, tailBytes))...)
+	if home != "" {
+		out = append(out, hookLog(tail(home+"/"+actionsFile, tailBytes))...)
 	}
 	journal, _ := w.run(ctx, "journalctl", "-k", "-g", blockedPrefix, "--since", "-48h", "-o", "json", "--no-pager", "-n", "500")
 	out = append(out, blocked(journal)...)

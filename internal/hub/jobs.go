@@ -37,7 +37,7 @@ func (j *JobsWatch) Run(ctx context.Context) {
 		j.Every = 30 * time.Second
 	}
 	// ponytail: Waking for Jobs needs a route to probe; every setup has one.
-	if j.Power.cfg.Probe == "" {
+	if !j.Power.Probes() {
 		log.Print("hub: x-jobs stacks but no route to probe compute with; Jobs won't Wake it")
 	}
 	counts := make(chan map[string]int, 1)
@@ -158,8 +158,11 @@ func (j *JobsWatch) apply(ctx context.Context, counts chan map[string]int) {
 		// request to a Wake route.
 		for _, job := range j.Jobs {
 			if last[job.Stack] > 0 {
-				j.Power.Use(time.Duration(job.IdleMinutes) * time.Minute)()
-				go j.Power.Awake(ctx, job.Stack, "")
+				// A use that ends at once: it pushes the idle deadline out by the
+				// Stack's idle_minutes, like a request that just finished.
+				done := j.Power.Use(time.Duration(job.IdleMinutes) * time.Minute)
+				done()
+				go j.Power.WaitReachable(ctx, job.Stack, "")
 			}
 		}
 	}

@@ -253,7 +253,7 @@ func stackDown(status string) string {
 func buildAlerts(st Status, now time.Time, mem *hubMem, ag agentView) []alert {
 	var out []alert
 	for _, s := range st.HubProjects {
-		if !s.Up && s.Name != "agent" { // the agent has its own states; Stop is a choice
+		if !s.Up && s.Name != hubdocker.AgentProject { // the agent has its own states; Stop is a choice
 			out = append(out, alert{Bad: true, Title: prettyName(s.Name) + " down", Detail: stackDown(s.Status), Href: "/system"})
 		}
 	}
@@ -282,7 +282,7 @@ func buildTiles(st Status, now time.Time, state string, mem *hubMem, ag agentVie
 		}
 	}
 	for _, s := range st.HubProjects {
-		if !s.Up && s.Name != "agent" {
+		if !s.Up && s.Name != hubdocker.AgentProject {
 			short := map[string]string{"homeassistant": "HA"}[s.Name]
 			if short == "" {
 				short = s.Name
@@ -377,7 +377,7 @@ func buildHubRows(st Status, programUp string, ag agentView) []hubRow {
 			if domain != "" {
 				r.Href, r.External, r.LinkText = "https://hub."+domain+"/", true, "hub."+domain+" ↗"
 			}
-		case "agent":
+		case hubdocker.AgentProject:
 			r.Href = "/agent"
 			if ag.Mem != nil {
 				r.Detail = ag.Word + " · " + ag.Mem.Used + " / " + ag.Mem.Total + " MB"

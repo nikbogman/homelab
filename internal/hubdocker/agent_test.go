@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -43,6 +44,7 @@ func fake(t *testing.T, inspect, logs string) (*Watch, *[]string) {
 	os.WriteFile(filepath.Join(scope, "memory.current"), []byte("72101888\n"), 0o644)
 	os.WriteFile(filepath.Join(scope, "memory.max"), []byte("671088640\n"), 0o644)
 	var calls []string
+	var mu sync.Mutex
 	w := New(nopLogger{})
 	w.cgroup = dir
 	w.home = dir // no hook log there: none yet
@@ -58,7 +60,9 @@ func fake(t *testing.T, inspect, logs string) (*Watch, *[]string) {
 		case "ps":
 			return []byte(`{"ID":"abc","State":"running","Status":"Up 1 hour","Labels":"com.docker.compose.project=agent"}`), nil
 		}
+		mu.Lock()
 		calls = append(calls, strings.Join(args, " "))
+		mu.Unlock()
 		return nil, nil
 	}
 	return w, &calls
@@ -139,5 +143,18 @@ func TestActions(t *testing.T) {
 	want := "cmd go test ./...|blocked connect 192.168.0.196:5432|blocked ping 172.30.0.1|edit /work/a.go"
 	if strings.Join(got, "|") != want {
 		t.Fatalf("got  %s\nwant %s", strings.Join(got, "|"), want)
+	}
+}
+
+// Control reads the agent while Run does: go test -race catches a shared write.
+func TestControlWhileRunning(t *testing.T) {
+	w, _ := fake(t, exited+"\n"+healthy+"\n", "")
+	w.home = ""
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go w.Run(ctx, time.Millisecond)
+	for range 20 {
+		rec := httptest.NewRecorder()
+		w.Control("start").ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/agent/start", nil))
 	}
 }

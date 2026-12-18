@@ -195,15 +195,15 @@ func buildAgent(st *hubdocker.Agent, now time.Time) agentView {
 		a.URL = st.SessionURL
 	case st.Remote == "signed_out":
 		a.Kind, a.Word, a.Remote = "asleep", "needs sign-in", "signed out"
+		a.Fix, a.FixCommand = "Sign in to Claude once from a terminal, with /login. It stays signed in after that.", hubdocker.Terminal("")
 	case st.Remote == "untrusted":
 		a.Kind, a.Word, a.Remote = "asleep", "needs trust", "waiting for folder trust"
+		a.Fix, a.FixCommand = "Open Claude once from a terminal and trust /work.", hubdocker.Terminal("")
 	case st.Remote == "not_enabled":
 		a.Kind, a.Word, a.Remote = "asleep", "needs a yes", "not enabled"
+		a.Fix, a.FixCommand = "Run Remote Control once from a terminal and answer y.", hubdocker.Terminal("remote-control")
 	default:
 		a.Kind, a.Word, a.Remote = "unknown", "starting", "starting"
-	}
-	if st.State == "running" {
-		a.Fix, a.FixCommand = hubdocker.Fix(st.Remote)
 	}
 	if st.State == "running" {
 		a.Up = duration(now.Sub(st.StartedAt))

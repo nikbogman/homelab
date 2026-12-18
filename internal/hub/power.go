@@ -190,6 +190,28 @@ func (p *Power) Run(ctx context.Context) {
 	}
 }
 
+// Probes reports whether Power has an address to tell compute is Reachable
+// by. Without one, nothing but the UI's Wake can wake compute.
+func (p *Power) Probes() bool { return p.cfg.Probe != "" }
+
+// Switches are auto-wake and auto-suspend.
+func (p *Power) Switches() (wake, suspend bool) { return p.autoWake.Load(), p.autoSuspend.Load() }
+
+// SetSwitches sets either switch (nil leaves it as it is) for by, and saves
+// them. Turning auto-suspend off and on again keeps a pending auto-wake, so
+// it still gets suspended.
+func (p *Power) SetSwitches(by string, wake, suspend *bool) {
+	if wake != nil {
+		p.autoWake.Store(*wake)
+	}
+	if suspend != nil {
+		p.autoSuspend.Store(*suspend)
+	}
+	p.save()
+	w, sp := p.Switches()
+	go p.cfg.Logger.SendEvent("settings_changed", "succeeded", &by, map[string]any{"wake": w, "suspend": sp})
+}
+
 // Idle reports whether nothing is using compute through hub and no wake is
 // running, so a restart drops nothing.
 func (p *Power) Idle() bool {
@@ -222,12 +244,12 @@ func (p *Power) touch(idle time.Duration) {
 	}
 }
 
-// Awake returns once addr (default: the probe address) answers, Waking
-// compute for by if it doesn't. With auto-wake off it returns at once and
+// WaitReachable returns once addr (default: the probe address) answers,
+// Waking compute for by if it doesn't. With auto-wake off it returns at once and
 // wakes nothing. Concurrent callers share one attempt, so a burst sends one
 // packet; every upstream is on compute, so the attempt polls whichever addr
 // started it.
-func (p *Power) Awake(ctx context.Context, by, addr string) error {
+func (p *Power) WaitReachable(ctx context.Context, by, addr string) error {
 	if !p.autoWake.Load() {
 		return nil
 	}
@@ -577,29 +599,25 @@ func (p *Power) SuspendHandler() http.Handler {
 	})
 }
 
-// SettingsHandler reads (GET) and sets (POST, form fields wake/suspend =
-// true|false) the auto-wake and auto-suspend switches. Turning auto-suspend
-// off and on again keeps an auto-wake pending, so it still gets suspended.
+// SettingsHandler serves POST /settings: form fields wake and suspend
+// (true|false; either may be left out) set the switches. It answers with both.
 func (p *Power) SettingsHandler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		if req.Method == http.MethodPost {
-			for name, sw := range map[string]*atomic.Bool{"wake": &p.autoWake, "suspend": &p.autoSuspend} {
-				v := req.FormValue(name)
-				if v == "" {
-					continue
-				}
-				on, err := strconv.ParseBool(v)
-				if err != nil {
-					http.Error(w, name+" must be true or false", http.StatusBadRequest)
-					return
-				}
-				sw.Store(on)
+		var set [2]*bool // wake, suspend
+		for i, name := range []string{"wake", "suspend"} {
+			v := req.FormValue(name)
+			if v == "" {
+				continue
 			}
-			p.save()
-			identity := tailnet.GetCallerIdentity(req)
-			go p.cfg.Logger.SendEvent("settings_changed", "succeeded", &identity,
-				map[string]any{"wake": p.autoWake.Load(), "suspend": p.autoSuspend.Load()})
+			on, err := strconv.ParseBool(v)
+			if err != nil {
+				http.Error(w, name+" must be true or false", http.StatusBadRequest)
+				return
+			}
+			set[i] = &on
 		}
-		httpresponse.WriteJSON(w, http.StatusOK, map[string]bool{"wake": p.autoWake.Load(), "suspend": p.autoSuspend.Load()})
+		p.SetSwitches(tailnet.GetCallerIdentity(req), set[0], set[1])
+		wake, suspend := p.Switches()
+		httpresponse.WriteJSON(w, http.StatusOK, map[string]bool{"wake": wake, "suspend": suspend})
 	})
 }

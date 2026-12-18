@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/nikbogman/homelab/internal/httpresponse"
@@ -18,9 +19,9 @@ import (
 // SiteConfig is everything the homelab node serves.
 type SiteConfig struct {
 	Hostname string // the homelab node's name; no route may take it
-	// Domain is the tailnet's DNS domain ("tail1234.ts.net"), for the routes'
-	// URLs on the UI. Empty leaves them empty.
-	Domain string
+	// DNSName is the node's own ("homelab.tail1234.ts.net."), for the
+	// routes' URLs on the UI. Empty leaves them empty.
+	DNSName string
 	// BindHost is where the hub program also listens with plain HTTP, for
 	// loopback callers; it must not be reachable off the tailnet.
 	BindHost string
@@ -64,65 +65,71 @@ func NewSite(c SiteConfig) (*Site, error) {
 	if err := tailnet.AssertTailnetOnlyBind(c.BindHost); err != nil {
 		return nil, err
 	}
-	h := &Site{
+	s := &Site{
 		mux: http.NewServeMux(), power: c.Power, router: &router{power: c.Power},
 		stacks: c.Routes.Stacks, docker: c.Docker, started: time.Now(),
 	}
-	m := reservedMux{h.mux}
+	m := reservedMux{s.mux}
 	auth, authOrLoopback := tailnet.RequireTailnetIdentity, tailnet.RequireTailnetIdentityOrLoopback
 	// Loopback too, for a shell or a Stack on hub itself (a backup wakes
 	// compute, then suspends it).
 	m.Handle("POST /wake", authOrLoopback(c.Power.WakeHandler()))
 	m.Handle("POST /suspend", authOrLoopback(c.Power.SuspendHandler()))
-	m.Handle("/settings", auth(c.Power.SettingsHandler()))
+	m.Handle("POST /settings", auth(c.Power.SettingsHandler())) // GET /settings is the UI's page
 	m.Handle("GET /status", auth(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		httpresponse.WriteJSON(w, http.StatusOK, h.Status())
+		httpresponse.WriteJSON(w, http.StatusOK, s.Status())
 	})))
 	if c.Docker != nil {
 		for _, action := range []string{"stop", "start"} {
 			m.Handle("POST /agent/"+action, auth(c.Docker.Control(action)))
 		}
 	}
-	ui.New(h.Status).Mount(m, auth)
+	ui.New(s.Status).Mount(m, auth)
 
+	// "homelab.tail1234.ts.net." -> "tail1234.ts.net"
+	_, domain, _ := strings.Cut(strings.TrimSuffix(c.DNSName, "."), ".")
 	for _, r := range c.Routes.Routes {
 		if r.Name == c.Hostname {
 			return nil, fmt.Errorf("route %q has the homelab node's own hostname", r.Name)
 		}
 		url := ""
-		if c.Domain != "" {
-			url = "https://" + r.Name + "." + c.Domain + "/"
+		if domain != "" {
+			url = "https://" + r.Name + "." + domain + "/"
 			if r.Path != "" {
-				url = "https://" + c.Hostname + "." + c.Domain + r.Path + "/"
+				url = "https://" + c.Hostname + "." + domain + r.Path + "/"
 			}
 		}
-		rh, err := h.router.handler(r, url)
+		rh, err := s.router.handler(r, url)
 		if err != nil {
 			return nil, err
 		}
 		if r.Path == "" {
-			h.HostnameRoutes = append(h.HostnameRoutes, HostnameRoute{r, rh})
+			s.HostnameRoutes = append(s.HostnameRoutes, HostnameRoute{r, rh})
 			continue
 		}
+		// routes.Parse rejects these too; checked again here, since a mux would
+		// silently let the more specific pattern win.
+		if seg := routes.FirstSegment(r.Path); seg == "" || slices.Contains(routes.Reserved, seg) {
+			return nil, fmt.Errorf("route %q: path %q is the site's own", r.Name, r.Path)
+		}
 		// The stack sees the path without its prefix; /<path> redirects to /<path>/.
-		// routes.Parse already kept it off routes.Reserved.
-		h.mux.Handle(r.Path+"/", http.StripPrefix(r.Path, rh))
+		s.mux.Handle(r.Path+"/", http.StripPrefix(r.Path, rh))
 	}
-	return h, nil
+	return s, nil
 }
 
-func (h *Site) ServeHTTP(w http.ResponseWriter, r *http.Request) { h.mux.ServeHTTP(w, r) }
+func (s *Site) ServeHTTP(w http.ResponseWriter, r *http.Request) { s.mux.ServeHTTP(w, r) }
 
 // Status is GET /status, and what the UI's pages are built from.
-func (h *Site) Status() status.Status {
-	st := h.power.Snapshot()
-	st.Routes = h.router.statuses()
-	st.Stacks = append([]routes.Stack{}, h.stacks...)
+func (s *Site) Status() status.Status {
+	st := s.power.Snapshot()
+	st.Routes = s.router.statuses()
+	st.Stacks = append([]routes.Stack{}, s.stacks...)
 	st.Hub = sysinfo.Read("")
-	st.ProgramSince = h.started
+	st.ProgramSince = s.started
 	st.ProgramMem = sysinfo.ProgramMem()
-	if h.docker != nil {
-		st.Agent, st.HubProjects = h.docker.Agent(), h.docker.Projects()
+	if s.docker != nil {
+		st.Agent, st.HubProjects = s.docker.Agent(), s.docker.Projects()
 	}
 	return st
 }

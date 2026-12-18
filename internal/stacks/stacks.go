@@ -14,6 +14,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/nikbogman/homelab/internal/routes"
 	"github.com/nikbogman/homelab/internal/tailnet"
@@ -104,6 +105,19 @@ func (s *StackSync) Sync(ctx context.Context) error {
 	}
 	s.started = true
 	return s.updateFirewall(ctx)
+}
+
+// Run syncs every `every` until ctx ends, handing each result to report.
+// hub's loop; compute's runs Sync itself, between binary updates.
+func (s *StackSync) Run(ctx context.Context, every time.Duration, report func(error)) {
+	for {
+		report(s.Sync(ctx))
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(every):
+		}
+	}
 }
 
 func (s *StackSync) rev(ctx context.Context, ref string) (string, error) {

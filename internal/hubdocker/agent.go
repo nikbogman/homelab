@@ -27,10 +27,13 @@ import (
 	"github.com/nikbogman/homelab/internal/tailnet"
 )
 
-// The agent stack's containers, as Compose names them (project agent).
+// The agent stack (deploys hub/agent) as Compose names it: its project, its
+// containers and its home volume.
 const (
+	AgentProject   = "agent"
 	AgentContainer = "agent-agent-1"
 	firewall       = "agent-firewall-1"
+	homeVolume     = "agent_home"
 )
 
 // Agent is the coding agent as GET /status reports it.
@@ -63,9 +66,9 @@ type Watch struct {
 	// the order written.
 	run    func(ctx context.Context, name string, args ...string) ([]byte, error)
 	cgroup string // where containers' cgroups live, docker-<id>.scope
-	home   string // the agent's home volume on hub, once found
 
 	mu       sync.Mutex
+	home     string // the agent's home volume on hub, once found
 	agent    *Agent
 	projects []Project
 	kick     chan struct{}
@@ -193,19 +196,15 @@ func remote(logs string) (state, url string) {
 	return state, url
 }
 
-// Fix is what to do, once, at a terminal on hub when Remote Control needs a
-// person: a sentence and the command. Both empty when it needs nobody.
-func Fix(remote string) (what, command string) {
-	login := "ssh -t root@hub docker exec -it -w /work " + AgentContainer + " claude"
-	switch remote {
-	case "signed_out":
-		return "Sign in to Claude once from a terminal, with /login. It stays signed in after that.", login
-	case "untrusted":
-		return "Open Claude once from a terminal and trust /work.", login
-	case "not_enabled":
-		return "Run Remote Control once from a terminal and answer y.", login + " remote-control"
+// Terminal is the command that opens Claude in the agent's container from a
+// terminal on the dev machine, for the one-time steps Remote Control can't
+// do itself (sign-in, folder trust, enabling it); args go after `claude`.
+func Terminal(args string) string {
+	cmd := "ssh -t root@hub docker exec -it -w /work " + AgentContainer + " claude"
+	if args != "" {
+		cmd += " " + args
 	}
-	return "", ""
+	return cmd
 }
 
 // Control serves POST /agent/stop and /agent/start. Start refuses unless the

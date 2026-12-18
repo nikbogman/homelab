@@ -6,7 +6,6 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"strings"
 	"time"
 
 	"github.com/nikbogman/homelab/internal/eventlog"
@@ -55,10 +54,8 @@ func main() {
 	docker := hubdocker.New(logger)
 	go docker.Run(context.Background(), 15*time.Second)
 
-	// "homelab.tail1234.ts.net." -> "tail1234.ts.net", for the routes' URLs.
-	_, domain, _ := strings.Cut(strings.TrimSuffix(tsStatus.Self.DNSName, "."), ".")
 	site, err := hub.NewSite(hub.SiteConfig{
-		Hostname: cfg.Hostname, Domain: domain, BindHost: cfg.BindHost, Routes: rs, Power: power, Docker: docker,
+		Hostname: cfg.Hostname, DNSName: tsStatus.Self.DNSName, BindHost: cfg.BindHost, Routes: rs, Power: power, Docker: docker,
 	})
 	if err != nil {
 		log.Fatal(err)
@@ -82,13 +79,7 @@ func main() {
 	// hub's own stacks (deploys/hub), synced like compute's. hub is always on,
 	// so a push reaches them within cfg.Update.Every.
 	if cfg.StacksDir != "" {
-		sync, report := stacks.New(cfg.StacksDir, "", logger), eventlog.Once(logger, "stacks_sync_failed")
-		go func() {
-			for {
-				report(sync.Sync(context.Background()))
-				time.Sleep(cfg.Update.Every)
-			}
-		}()
+		go stacks.New(cfg.StacksDir, "", logger).Run(context.Background(), cfg.Update.Every, eventlog.Once(logger, "stacks_sync_failed"))
 	}
 
 	// Returns when the routes or the binary changed: exit, and systemd

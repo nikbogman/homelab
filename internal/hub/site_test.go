@@ -16,7 +16,7 @@ import (
 
 func newSite(t *testing.T, p *Power, rs routes.Routes) *Site {
 	t.Helper()
-	h, err := NewSite(SiteConfig{Hostname: "homelab", Domain: "tail1.ts.net", BindHost: "127.0.0.1", Routes: rs, Power: p,
+	h, err := NewSite(SiteConfig{Hostname: "homelab", DNSName: "homelab.tail1.ts.net.", BindHost: "127.0.0.1", Routes: rs, Power: p,
 		Docker: hubdocker.New(noopLogger{})}) // mounts /agent/*; never runs docker here
 	if err != nil {
 		t.Fatal(err)
@@ -116,5 +116,36 @@ func TestPathRoutesAndStatus(t *testing.T) {
 	// The UI renders from the same value.
 	if rec := serve(h, "GET", "/apps/immich", "10.0.0.5:1", "nik@github"); rec.Code != 200 || !strings.Contains(rec.Body.String(), "immich.tail1.ts.net") {
 		t.Fatalf("app page: %d", rec.Code)
+	}
+}
+
+// Routes that never went through routes.Parse still can't take a path the
+// site serves.
+func TestNewSiteRefusesAPathRouteOnItsOwnPaths(t *testing.T) {
+	for _, path := range []string{"/agent", "/static/x", "/settings"} {
+		_, err := NewSite(SiteConfig{Hostname: "homelab", BindHost: "127.0.0.1", Power: newPower(t, PowerConfig{}),
+			Routes: routes.Routes{Routes: []routes.Route{{Name: "a", Path: path, Upstream: "http://x:1"}}}})
+		if err == nil || !strings.Contains(err.Error(), "site's own") {
+			t.Errorf("%s: got %v", path, err)
+		}
+	}
+}
+
+func TestSettingsPostSetsSwitchesAndGetIsThePage(t *testing.T) {
+	p := newPower(t, PowerConfig{})
+	s := newSite(t, p, routes.Routes{})
+	req := httptest.NewRequest("POST", "/settings", strings.NewReader("wake=false"))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set(tailnet.IdentityHeader, "nik@github")
+	rec := httptest.NewRecorder()
+	s.ServeHTTP(rec, req)
+	if wake, suspend := p.Switches(); rec.Code != 200 || wake || !suspend {
+		t.Fatalf("POST: %d %s, wake=%v suspend=%v", rec.Code, rec.Body.String(), wake, suspend)
+	}
+	if rec := serve(s, "POST", "/settings", "10.0.0.5:1", ""); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("POST without identity: %d", rec.Code)
+	}
+	if rec := serve(s, "GET", "/settings", "10.0.0.5:1", "nik@github"); rec.Code != 200 || !strings.Contains(rec.Body.String(), "Auto-suspend") {
+		t.Fatalf("GET is the page: %d", rec.Code)
 	}
 }

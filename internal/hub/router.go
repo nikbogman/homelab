@@ -13,7 +13,7 @@ import (
 )
 
 // router fronts compute's routes: each request is a use of compute (Power.Use),
-// a Wake route's request is held until compute answers (Power.Awake), and
+// a Wake route's request is held until compute answers (Power.WaitReachable), and
 // then it's reverse-proxied. It remembers each route's last request for the UI.
 type router struct {
 	power *Power
@@ -27,7 +27,7 @@ type routeStat struct {
 }
 
 // handler is r's proxy. link is where the UI links to it.
-func (g *router) handler(r routes.Route, link string) (http.Handler, error) {
+func (rt *router) handler(r routes.Route, link string) (http.Handler, error) {
 	u, err := url.Parse(r.Upstream)
 	if err != nil {
 		return nil, err
@@ -42,14 +42,14 @@ func (g *router) handler(r routes.Route, link string) (http.Handler, error) {
 	}
 
 	stat := &routeStat{route: r, url: link}
-	g.stats = append(g.stats, stat)
+	rt.stats = append(rt.stats, stat)
 
 	idle := time.Duration(r.IdleMinutes) * time.Minute
 	var h http.Handler = http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		defer g.power.Use(idle)()
+		defer rt.power.Use(idle)()
 		stat.last.Store(time.Now().UnixNano())
 		if r.Wake {
-			if err := g.power.Awake(req.Context(), r.Name, target); err != nil {
+			if err := rt.power.WaitReachable(req.Context(), r.Name, target); err != nil {
 				w.Header().Set("Retry-After", "30")
 				http.Error(w, "compute is waking, retry shortly", http.StatusServiceUnavailable)
 				return
@@ -65,9 +65,9 @@ func (g *router) handler(r routes.Route, link string) (http.Handler, error) {
 	return h, nil
 }
 
-func (g *router) statuses() []status.Route {
+func (rt *router) statuses() []status.Route {
 	out := []status.Route{}
-	for _, s := range g.stats {
+	for _, s := range rt.stats {
 		rs := status.Route{Name: s.route.Name, URL: s.url, Wake: s.route.Wake}
 		if n := s.last.Load(); n != 0 {
 			t := time.Unix(0, n)

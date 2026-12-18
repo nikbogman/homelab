@@ -9,7 +9,7 @@ Vocabulary is in `CONTEXT.md` (hub, compute, hub program, compute program, homel
 
 ## Tools live in WSL
 
-`task`, `docker`, `sops`, `age` and a working Go test run are in WSL Debian, not Windows. `gh` and `npx wrangler` (logged in) are on Windows.
+`task`, `docker`, `sops` and `age` are in WSL Debian, not Windows; Go runs in both. `gh` and `npx wrangler` (logged in) are on Windows.
 
 Run WSL commands from a script file; inline quoting through Git Bash breaks:
 
