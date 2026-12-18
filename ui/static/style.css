@@ -654,3 +654,444 @@ body {
 .log .row-main > span:first-child {
   overflow-wrap: anywhere;
 }
+
+/* ---- v2 final (the design canvas's "Final v2 — page structure"): spacing,
+   Home's alerts and tiles, the Agent page, Activity's rows, System's
+   machines. Later rules here override the ones above. ---- */
+#app {
+  padding: max(20px, env(safe-area-inset-top)) 20px 0;
+  gap: 24px;
+}
+#view {
+  gap: 24px;
+}
+.tabs {
+  margin: 0 -20px;
+  padding: 0 2px max(18px, env(safe-area-inset-bottom));
+}
+.clock {
+  font-size: 12px;
+  color: var(--muted);
+}
+.timer {
+  color: var(--text);
+  line-height: 18px;
+}
+.small {
+  font-size: 12px;
+  line-height: 16px;
+}
+.strong {
+  font-weight: 650;
+}
+.hi {
+  color: var(--text);
+}
+.warn {
+  color: var(--idle);
+}
+.warn svg,
+.bad svg {
+  flex-shrink: 0;
+}
+section.block {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+section.block h2 {
+  margin: 0;
+}
+
+/* Home: alerts, only when something needs you */
+.alerts {
+  border-color: var(--bad);
+  padding: 4px 16px;
+}
+.alerts h2 {
+  margin: 0;
+  padding: 12px 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  line-height: 20px;
+  color: var(--bad);
+}
+.alerts h2 svg {
+  stroke-width: 3;
+}
+.alerts ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.alerts li {
+  border-top: 1px solid var(--line);
+}
+.alerts .row {
+  padding: 8px 0;
+}
+.alerts .row > svg {
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.alert-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+.alert-main > span:last-child {
+  display: flex;
+  flex-direction: column;
+}
+.alert-main .bad svg {
+  stroke-width: 3;
+}
+.alert-title {
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+/* Home: three tiles, each a glyph */
+.tiles {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.tile {
+  padding: 12px;
+  min-height: 124px;
+  gap: 8px;
+}
+.tile-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.tile-head > span {
+  font-size: 14px;
+  line-height: 18px;
+}
+.glyph {
+  display: block;
+  width: 100%;
+  max-width: 132px;
+  height: auto;
+}
+.tile-caption {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--muted);
+}
+.tile-caption.warn {
+  color: var(--idle);
+}
+.tile-caption.bad {
+  color: var(--bad);
+}
+
+/* Agent page */
+.mark {
+  width: 104px;
+  height: 104px;
+  flex-shrink: 0;
+}
+.agent-actions {
+  grid-template-columns: 2fr 1fr;
+}
+.btn-stop {
+  background: var(--bad);
+  border-color: var(--bad);
+  color: var(--ground);
+  font-weight: 700;
+}
+.btn-solid svg {
+  stroke-width: 2.4;
+}
+.block .facts {
+  grid-template-columns: 104px 1fr;
+  gap: 8px 12px;
+  line-height: 20px;
+}
+.mem {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 4px;
+}
+.mem-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  line-height: 20px;
+}
+.mem-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.mem-label .warn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+}
+.bar {
+  display: flex;
+  gap: 2px;
+  height: 10px;
+  background: var(--ground);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.bar > span {
+  display: block;
+  background: var(--muted);
+}
+.bar.thin {
+  height: 8px;
+}
+.legend {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 12px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--muted);
+}
+.legend i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+}
+.tag {
+  font-size: 11px;
+  color: var(--muted);
+  margin-right: 6px;
+}
+.actions-log {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-bottom: 1px solid var(--line);
+}
+.actions-log li {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  gap: 8px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  line-height: 20px;
+}
+.actions-log .what {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+.actions-log .what > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.actions-log .what > span > .tag + span {
+  display: inline;
+}
+.actions-log li.blocked {
+  padding: 12px;
+  margin: 6px 0;
+  border: 1px solid var(--bad);
+  border-radius: 8px;
+  background: #1a0f0e;
+}
+.actions-log li.blocked + li {
+  border-top-color: transparent;
+}
+.actions-log li.blocked svg {
+  color: var(--bad);
+  stroke-width: 3;
+}
+.see-all {
+  min-height: 48px;
+  padding: 0;
+}
+.see-all span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.see-all svg {
+  color: var(--muted);
+}
+.sandbox {
+  padding: 0 16px;
+}
+.sandbox summary {
+  min-height: 56px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 16px;
+  font-weight: 650;
+}
+.sandbox summary::-webkit-details-marker {
+  display: none;
+}
+.sandbox summary .meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 400;
+}
+.sandbox[open] summary svg {
+  transform: rotate(180deg);
+}
+.sandbox .rules {
+  margin: 4px 0 12px;
+}
+.sandbox > .meta {
+  margin-bottom: 16px;
+}
+
+/* Activity: one day, chips, a tag on each row */
+.track {
+  height: 28px;
+}
+.track i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--text);
+}
+.axis {
+  margin-left: 0;
+  font-size: 11px;
+  line-height: 14px;
+}
+.summary {
+  display: flex;
+  gap: 16px;
+  font-size: 12px;
+  line-height: 16px;
+}
+.summary span:first-child {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.days {
+  gap: 6px;
+}
+.filter {
+  min-height: 40px;
+  border-radius: 20px;
+  gap: 6px;
+  color: var(--text);
+}
+.filter[aria-current] svg {
+  stroke-width: 3.5;
+}
+.log > li {
+  grid-template-columns: 44px 18px 1fr;
+  align-items: start;
+  line-height: 20px;
+}
+.log-mark {
+  padding-top: 3px;
+}
+.log .row-main {
+  gap: 0;
+  overflow-wrap: anywhere;
+}
+.log > li.blocked {
+  margin: 0 -8px;
+  padding-left: 8px;
+  padding-right: 8px;
+  background: #1a0f0e;
+}
+.text-link {
+  align-self: flex-start;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  text-decoration: underline;
+}
+
+/* System: a panel per machine */
+.machine {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.machine-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+.machine-head h2 {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.machine-head .meta {
+  font-size: 12px;
+}
+.machine-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.machine-rows li {
+  border-top: 1px solid var(--line);
+}
+.machine-rows .row {
+  padding: 8px 0;
+  min-height: 0;
+}
+.row-name {
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+}
+.row-main .link {
+  font-size: 13px;
+  line-height: 18px;
+  text-decoration: underline;
+}
+.machine .facts {
+  grid-template-columns: 92px 1fr;
+  line-height: 20px;
+}
+.disk,
+.stacks {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.stacks {
+  gap: 4px;
+}
+
+/* Apps: the state under the name */
+.app-row {
+  padding: 14px 0;
+}
+.app-row .state {
+  font-size: 13px;
+  line-height: 18px;
+  gap: 6px;
+}
+.app-row > svg {
+  color: var(--muted);
+  flex-shrink: 0;
+}

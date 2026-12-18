@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/nikbogman/homelab/internal/agent"
+	"github.com/nikbogman/homelab/internal/hubstacks"
 	"github.com/nikbogman/homelab/internal/routes"
 	"github.com/nikbogman/homelab/internal/sysinfo"
 )
@@ -31,24 +32,26 @@ var files embed.FS
 
 // Status is GET /status as the pages read it.
 type Status struct {
-	Awake             *bool          `json:"awake"`
-	Since             time.Time      `json:"since"`
-	WokenBy           string         `json:"woken_by"`
-	LastWakeSeconds   float64        `json:"last_wake_seconds"`
-	Events            []Event        `json:"events"`
-	SleepsAt          *time.Time     `json:"sleeps_at"`
-	IdleWindowSeconds float64        `json:"idle_window_seconds"`
-	WakePending       bool           `json:"wake_pending"`
-	AutoWake          bool           `json:"wake"`
-	AutoSuspend       bool           `json:"suspend"`
-	Routes            []Route        `json:"routes"`
-	Stacks            []routes.Stack `json:"stacks"`
-	JobsPending       map[string]int `json:"jobs_pending"`
-	Hub               sysinfo.Info   `json:"hub"`
-	ProgramSince      time.Time      `json:"program_since"`
-	Compute           *sysinfo.Info  `json:"compute"`
-	ComputeAt         time.Time      `json:"compute_at"`
-	Agent             *agent.Status  `json:"agent"`
+	Awake             *bool             `json:"awake"`
+	Since             time.Time         `json:"since"`
+	WokenBy           string            `json:"woken_by"`
+	LastWakeSeconds   float64           `json:"last_wake_seconds"`
+	Events            []Event           `json:"events"`
+	SleepsAt          *time.Time        `json:"sleeps_at"`
+	IdleWindowSeconds float64           `json:"idle_window_seconds"`
+	WakePending       bool              `json:"wake_pending"`
+	AutoWake          bool              `json:"wake"`
+	AutoSuspend       bool              `json:"suspend"`
+	Routes            []Route           `json:"routes"`
+	Stacks            []routes.Stack    `json:"stacks"`
+	JobsPending       map[string]int    `json:"jobs_pending"`
+	Hub               sysinfo.Info      `json:"hub"`
+	ProgramSince      time.Time         `json:"program_since"`
+	Compute           *sysinfo.Info     `json:"compute"`
+	ComputeAt         time.Time         `json:"compute_at"`
+	Agent             *agent.Status     `json:"agent"`
+	HubStacks         []hubstacks.Stack `json:"hub_stacks"`
+	ProgramMem        uint64            `json:"program_mem"`
 }
 
 type Event struct {
@@ -156,6 +159,11 @@ type model struct {
 	Activity         activity
 	Compute          computeView
 	Agent            agentView
+	Clock            string // hub's time, in the header
+	Alerts           []alert
+	Tiles            []tile
+	HubMem           *hubMem
+	HubRows          []hubRow
 	AutoWake         bool
 	AutoSuspend      bool
 }
@@ -164,6 +172,7 @@ type hero struct {
 	Chip                template.HTML
 	Kind, Word, Why     string
 	Timer               string
+	TimerMono           bool // a countdown while awake; a sentence while asleep
 	CanWake, CanSuspend bool
 	WakeLabel           string
 }
@@ -202,7 +211,10 @@ type agentView struct {
 	CanStop, CanStart  bool
 	Fix, FixCommand    string // what to do when it needs you
 	Container          string
-	Actions            []line // the last few, newest first
+	Session            string // under the state word
+	Mark               template.HTML
+	Rows               []actionRow // the last few, newest first
+	MemNote            string
 }
 
 func buildAgent(st *agent.Status, now time.Time) agentView {
@@ -217,7 +229,7 @@ func buildAgent(st *agent.Status, now time.Time) agentView {
 	case st.State != "running":
 		a.Kind, a.Word, a.Remote = "unknown", "restarting", "off"
 	case st.Remote == "connected":
-		a.Kind, a.Word, a.Remote = "up", "connected", "connected"
+		a.Kind, a.Word, a.Remote = "up", "running", "connected"
 		a.URL = st.SessionURL
 	case st.Remote == "signed_out":
 		a.Kind, a.Word, a.Remote = "asleep", "needs sign-in", "signed out"
@@ -239,8 +251,21 @@ func buildAgent(st *agent.Status, now time.Time) agentView {
 				Percent: min(100, float64(st.MemUsed)/float64(st.MemLimit)*100)}
 		}
 	}
-	for i := len(st.Actions) - 1; i >= 0 && len(a.Actions) < 5; i-- {
-		a.Actions = append(a.Actions, agentLine(st.Actions[i]))
+	a.Rows = actionRows(st, 5)
+	a.Mark = agentMark(a.Kind)
+	if !st.Firewall {
+		a.Mark = agentMark("bad")
+	}
+	switch {
+	case a.Kind == "up":
+		a.Session = "session " + a.Up + " · Remote Control"
+	case a.Up != "":
+		a.Session = "up " + a.Up + " · Remote Control " + a.Remote
+	default:
+		a.Session = "Remote Control " + a.Remote
+	}
+	if a.Mem != nil {
+		a.MemNote = "Docker kills it at " + a.Mem.Total + " MB, so Home Assistant keeps its memory."
 	}
 	a.CanStop = st.State != "stopped"
 	a.CanStart = st.State == "stopped" && st.Firewall
@@ -250,11 +275,13 @@ func buildAgent(st *agent.Status, now time.Time) agentView {
 type bar struct {
 	Name, Label string
 	Spans       []struct{ Left, Width float64 }
+	Now         float64 // where now is, in % of the day
 }
 
 type activity struct {
-	Days                []bar
-	Summary, Filter     string
+	Day                 bar
+	AwakeFor, Counts    string
+	Filter              string
 	Today, Older        []line
 	ShowOlder, HasOlder bool
 	Filters             [][2]string
@@ -304,6 +331,11 @@ func build(st Status, now time.Time, page, appName string, q url.Values) model {
 	}
 	m.Compute = buildCompute(st, now, state)
 	m.Agent = buildAgent(st.Agent, now)
+	m.Clock = clock(now)
+	m.HubMem = buildHubMem(st)
+	m.Alerts = buildAlerts(st, now, m.HubMem, m.Agent)
+	m.Tiles = buildTiles(st, now, state, m.HubMem, m.Agent, m.Apps)
+	m.HubRows = buildHubRows(st, m.Hub.ProgramUp, m.Agent)
 	return m
 }
 
@@ -350,12 +382,13 @@ func buildHero(st Status, now time.Time, state string) hero {
 			wakes = wakes || r.Wake
 		}
 		if st.AutoWake && wakes {
-			h.Timer = "opening an app wakes it"
+			h.Timer = "Opening an app wakes it"
 			if st.LastWakeSeconds > 0 {
 				h.Timer += " in ~" + strconv.Itoa(int(math.Round(st.LastWakeSeconds))) + " s"
 			}
 		}
 	}
+	h.TimerMono = state == "awake"
 	h.CanWake = state == "asleep" || state == "unknown"
 	h.CanSuspend = state == "awake"
 	return h
@@ -443,12 +476,11 @@ func startOfDay(t time.Time) time.Time {
 
 func buildActivity(st Status, now time.Time, known, awake bool, q url.Values) activity {
 	today := startOfDay(now)
-	yesterday := today.AddDate(0, 0, -1)
 	a := activity{Filter: q.Get("filter"), ShowOlder: q.Get("yesterday") != ""}
 	if a.Filter != "compute" && a.Filter != "jobs" && a.Filter != "agent" {
 		a.Filter = "all"
 	}
-	a.Filters = [][2]string{{"all", "All"}, {"compute", "compute"}, {"jobs", "Jobs"}, {"agent", "agent"}}
+	a.Filters = [][2]string{{"all", "All"}, {"compute", "compute"}, {"agent", "agent"}, {"jobs", "jobs"}}
 	day := func(name string, from, to time.Time) bar {
 		b := bar{Name: name}
 		var spans []span
@@ -471,7 +503,8 @@ func buildActivity(st Status, now time.Time, known, awake bool, q url.Values) ac
 		b.Label = label
 		return b
 	}
-	a.Days = []bar{day("Today", today, now), day("Yesterday", yesterday, today)}
+	a.Day = day("Today", today, now)
+	a.Day.Now = now.Sub(today).Seconds() / today.AddDate(0, 0, 1).Sub(today).Seconds() * 100
 	if known {
 		wakes, sleeps := 0, 0
 		for _, e := range st.Events {
@@ -485,8 +518,8 @@ func buildActivity(st Status, now time.Time, known, awake bool, q url.Values) ac
 				sleeps++
 			}
 		}
-		a.Summary = "awake " + duration(awakeFor(awakeSpans(st.Events, awake, st.Since, today, now))) + " today · " +
-			strconv.Itoa(wakes) + " wake" + plural(wakes) + " · " + strconv.Itoa(sleeps) + " suspend" + plural(sleeps)
+		a.AwakeFor = "awake " + duration(awakeFor(awakeSpans(st.Events, awake, st.Since, today, now)))
+		a.Counts = strconv.Itoa(wakes) + " wake" + plural(wakes) + " · " + strconv.Itoa(sleeps) + " suspend" + plural(sleeps)
 	}
 	var lines []line
 	for _, e := range st.Events {

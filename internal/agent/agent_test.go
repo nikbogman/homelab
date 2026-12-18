@@ -120,6 +120,7 @@ func TestActions(t *testing.T) {
 	journal := `{"__REALTIME_TIMESTAMP":"` + us(20) + `","MESSAGE":"agent-blocked: IN=br-1 OUT=eth0 SRC=172.30.0.2 DST=192.168.0.196 LEN=60 PROTO=TCP SPT=40000 DPT=5432"}
 {"__REALTIME_TIMESTAMP":"` + strconv.FormatInt(now.Add(-20*time.Minute+time.Second).UnixMicro(), 10) + `","MESSAGE":"agent-blocked: IN=br-1 OUT=eth0 SRC=172.30.0.2 DST=192.168.0.196 LEN=60 PROTO=TCP SPT=40000 DPT=5432"}
 {"__REALTIME_TIMESTAMP":"` + us(15) + `","MESSAGE":"agent-blocked: IN=br-1 OUT= SRC=172.30.0.2 DST=172.30.0.1 PROTO=ICMP TYPE=8"}
+{"__REALTIME_TIMESTAMP":"` + us(14) + `","MESSAGE":"agent-blocked: IN=br-1 OUT= SRC=172.30.0.2 DST=224.0.0.252 PROTO=UDP SPT=5355 DPT=5355"}
 `
 	w := New(nopLogger{})
 	w.home = dir

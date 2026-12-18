@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/nikbogman/homelab/internal/agent"
+	"github.com/nikbogman/homelab/internal/hubstacks"
 	"github.com/nikbogman/homelab/internal/routes"
 	"github.com/nikbogman/homelab/internal/sysinfo"
 )
@@ -57,13 +58,13 @@ func TestEventLines(t *testing.T) {
 		{Event{Type: "woke", By: "nik@github"}, "Wake from nik"},
 		{Event{Type: "suspended", Reason: "idle"}, "idle"},
 		{Event{Type: "suspended", Reason: "button", By: "nik@github"}, "Suspend button · nik"},
-		{Event{Type: "jobs", Stack: "immich", Count: 12}, "immich"},
+		{Event{Type: "jobs", Stack: "immich", Count: 12}, "12 Jobs"},
 	} {
 		if got := eventLine(c.e).Detail; got != c.want {
 			t.Errorf("%+v: got %q, want %q", c.e, got, c.want)
 		}
 	}
-	if got := eventLine(Event{Type: "jobs", Count: 12}).Title; got != "12 Jobs finished" {
+	if got := eventLine(Event{Type: "jobs", Stack: "immich", Count: 12}).Title; got != "jobs done: immich" {
 		t.Errorf("jobs title %q", got)
 	}
 	if uptime(41*86400+6*3600) != "41 d 6 h" || gb(1288490189) != "1.2" || gb(412<<30) != "412" {
@@ -116,7 +117,7 @@ func TestPagesRender(t *testing.T) {
 			"/":                        "compute",
 			"/apps":                    "wakes compute",
 			"/apps/immich":             "Open immich",
-			"/activity?filter=jobs":    "12 Jobs finished",
+			"/activity?filter=jobs":    "jobs done: immich",
 			"/activity?yesterday=1":    "Today",
 			"/system":                  "AMD Ryzen 3 3250U · 8 GB · Ubuntu 26.04 LTS",
 			"/settings":                "Auto-suspend",
@@ -143,7 +144,7 @@ func TestHeroAsleepSaysWhyAndHowFast(t *testing.T) {
 	mux := http.NewServeMux()
 	New(func() []byte { return fakeStatus(false) }).Mount(mux, func(h http.Handler) http.Handler { return h })
 	_, body := get(t, mux, "/", false)
-	if !strings.Contains(body, ", idle") || !strings.Contains(body, "opening an app wakes it in ~7 s") {
+	if !strings.Contains(body, ", idle") || !strings.Contains(body, "Opening an app wakes it in ~7 s") {
 		t.Fatalf("asleep hero: %s", body)
 	}
 }
@@ -166,7 +167,7 @@ func TestAgentPage(t *testing.T) {
 		want []string
 	}{
 		{agent.Status{State: "running", StartedAt: started, MemUsed: 410 << 20, MemLimit: 640 << 20, Firewall: true, Remote: "connected", SessionURL: "https://claude.ai/code/session_1"},
-			[]string{"connected", "Open in Claude", "https://claude.ai/code/session_1", "410 of 640 MB", "up 42 min", `href="/agent"`}},
+			[]string{"running", "Open in Claude", "https://claude.ai/code/session_1", `<span class="hi">410</span> / 640 MB cap`, "session 42 min · Remote Control", `href="/agent"`, "idle"}},
 		{agent.Status{State: "running", StartedAt: started, Firewall: true, Remote: "signed_out"},
 			[]string{"needs sign-in", "It needs you once", "docker exec -it -w /work agent-agent-1 claude"}},
 		{agent.Status{State: "stopped", Firewall: true}, []string{"stopped", `data-post="/agent/start" data-busy="Starting…">`}},
@@ -200,12 +201,43 @@ func TestAgentActions(t *testing.T) {
 	}
 	_, agentLog := get(t, mux, "/activity?filter=agent", false)
 	_, all := get(t, mux, "/activity", false)
-	for _, w := range []string{"go test ./...", "connect 192.168.0.196:5432", "agent · edited", "session started"} {
+	for _, w := range []string{"go test ./...", "connect 192.168.0.196:5432", "edited", "session started"} {
 		if !strings.Contains(agentLog, w) {
 			t.Errorf("agent filter: want %q", w)
 		}
 	}
 	if strings.Contains(all, "go test ./...") || !strings.Contains(all, "connect 192.168.0.196:5432") || !strings.Contains(all, "session started") {
 		t.Errorf("All: blocked connections and sessions, not every command")
+	}
+}
+
+func TestHomeAlertsAndTiles(t *testing.T) {
+	now := time.Now()
+	var st Status
+	json.Unmarshal(fakeStatus(true), &st)
+	st.Hub.MemTotal, st.Hub.MemAvailable = 1800<<20, 160<<20 // 91% used
+	st.ProgramMem = 40 << 20
+	st.HubStacks = []hubstacks.Stack{
+		{Name: "homeassistant", Up: false, Status: "Exited (137) 4 minutes ago"},
+		{Name: "agent", Up: true, MemUsed: 410 << 20},
+	}
+	st.Agent = &agent.Status{State: "running", Firewall: true, Remote: "connected", Actions: []agent.Action{
+		{At: now.Add(-7 * time.Minute), Kind: "blocked", Title: "connect 192.168.0.196:5432"},
+	}}
+	b, _ := json.Marshal(st)
+	mux := http.NewServeMux()
+	New(func() []byte { return b }).Mount(mux, func(h http.Handler) http.Handler { return h })
+	_, home := get(t, mux, "/", false)
+	for _, w := range []string{"3 need attention", "Home Assistant down", "not running · exited 4 minutes ago", "hub memory 91%", "160 MB free of 1.8 GB",
+		"agent blocked: 192.168.0.196:5432", "91% · HA down", "blocked " + clock(now.Add(-7*time.Minute)), "agent blocked"} {
+		if !strings.Contains(home, w) {
+			t.Errorf("home: want %q", w)
+		}
+	}
+	_, system := get(t, mux, "/system", false)
+	for _, w := range []string{"agent 410 MB", "hub program 40 MB", "system ", "91% used", "160 MB</span> free", "Home Assistant"} {
+		if !strings.Contains(system, w) {
+			t.Errorf("system: want %q", w)
+		}
 	}
 }

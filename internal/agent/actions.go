@@ -89,6 +89,13 @@ func hookLog(b []byte) []Action {
 	return out
 }
 
+// multicast is a multicast or broadcast address: 224.0.0.0/4 or 255.255.255.255.
+func multicast(ip string) bool {
+	first, _, _ := strings.Cut(ip, ".")
+	n, err := strconv.Atoi(first)
+	return err == nil && (n >= 224 && n <= 239 || ip == "255.255.255.255")
+}
+
 // blocked reads journalctl -o json lines of the firewall's LOG rule. A
 // refused TCP connect logs once per SYN retry, so the same destination within
 // a minute is one Action.
@@ -122,6 +129,9 @@ func blocked(journal []byte) []Action {
 			if k, v, ok := strings.Cut(kv, "="); ok {
 				f[k] = v
 			}
+		}
+		if multicast(f["DST"]) {
+			continue // the container's own name lookups (LLMNR, mDNS), not the agent
 		}
 		title := "connect " + f["DST"]
 		switch {

@@ -89,24 +89,26 @@ func pinsLit(sleepsAt *time.Time, idleWindowSeconds float64, now time.Time) int 
 
 // line is one event as the log shows it.
 type line struct {
-	At                          time.Time
-	Kind, Filter, Title, Detail string
-	quiet                       bool // only under its own filter, not All: the agent's commands, edits and fetches
+	At                               time.Time
+	Kind, Filter, Tag, Title, Detail string // Tag: where it came from (compute, jobs, agent), in mono before the title
+	Mono, Blocked                    bool   // Mono: a command or a path; Blocked: tinted red
+	quiet                            bool   // only under its own filter, not All: the agent's commands, edits and fetches
 }
 
 // agentLine is one of the coding agent's actions, or a connection its
 // firewall blocked.
 func agentLine(a agent.Action) line {
-	l := line{At: a.At, Filter: "agent", Kind: "unknown", Title: a.Title, Detail: a.Detail, quiet: true}
+	l := line{At: a.At, Filter: "agent", Tag: "agent", Kind: "unknown", Title: a.Title, Detail: a.Detail, quiet: true}
 	switch a.Kind {
 	case "blocked":
-		l.Kind, l.quiet = "blocked", false
+		l.Kind, l.Blocked, l.quiet = "blocked", true, false
+		l.Title, l.Detail = "blocked: "+a.Title, "sandbox firewall, as intended"
 	case "session":
 		l.quiet = false
 	case "cmd":
-		l.Detail = "command"
+		l.Mono, l.Detail = true, "command"
 	case "edit":
-		l.Detail = map[string]string{"write": "wrote"}[a.Detail]
+		l.Mono, l.Detail = true, map[string]string{"write": "wrote the file"}[a.Detail]
 		if l.Detail == "" {
 			l.Detail = "edited"
 		}
@@ -116,7 +118,6 @@ func agentLine(a agent.Action) line {
 			l.Detail = "fetched"
 		}
 	}
-	l.Detail = "agent · " + l.Detail
 	return l
 }
 
@@ -140,18 +141,21 @@ func wokeBy(by string) string {
 }
 
 func eventLine(e Event) line {
-	l := line{At: e.At, Filter: "compute"}
+	l := line{At: e.At, Filter: "compute", Tag: "compute"}
 	switch e.Type {
 	case "jobs":
-		l.Kind, l.Filter, l.Detail = "jobs", "jobs", e.Stack
-		l.Title = fmt.Sprintf("%d Job%s finished", e.Count, plural(e.Count))
+		l.Kind, l.Filter, l.Tag, l.Title = "up", "jobs", "jobs", "jobs done: "+e.Stack
+		l.Detail = fmt.Sprintf("%d Job%s", e.Count, plural(e.Count))
+		if e.Stack == "" {
+			l.Title = "jobs done"
+		}
 	case "woke":
-		l.Kind, l.Title, l.Detail = "up", "compute woke", wokeBy(e.By)
+		l.Kind, l.Title, l.Detail = "up", "woke", wokeBy(e.By)
 		if e.Seconds > 0 {
 			l.Detail += fmt.Sprintf(" · up in %.1f s", e.Seconds)
 		}
 	default:
-		l.Kind, l.Title = "asleep", "compute suspended"
+		l.Kind, l.Title = "asleep", "suspended"
 		switch e.Reason {
 		case "idle":
 			l.Detail = "idle"
@@ -305,6 +309,12 @@ var icons = map[string]string{
 	"yes":      `<path d="M4 12l5 5L20 6"/>`,
 	"no":       `<path d="M6 6l12 12M18 6L6 18"/>`,
 	"next":     `<path d="M9 5l7 7-7 7"/>`,
+	"hub":      `<rect x="8" y="8" width="8" height="8" fill="currentColor"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>`,
+	"compute":  `<rect x="5" y="5" width="14" height="14"/><rect x="10" y="10" width="4" height="4" fill="currentColor"/><path d="M9 2v1M15 2v1M9 21v1M15 21v1M2 9h1M2 15h1M21 9h1M21 15h1"/>`,
+	"wake":     `<path d="M2 20h20"/><path d="M6 20a6 6 0 0 1 12 0"/><path d="M12 3v7M9 6l3-3 3 3"/>`,
+	"stop":     `<rect x="5" y="5" width="14" height="14" fill="currentColor" stroke="none"/>`,
+	"down":     `<path d="M5 9l7 7 7-7"/>`,
+	"warn":     `<path d="M12 3L22 20H2Z"/><path d="M12 10v4M12 16.5v1"/>`,
 	"refresh":  `<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/>`,
 	"power":    `<path d="M12 3v8"/><path d="M6.5 7a8 8 0 1 0 11 0"/>`,
 }

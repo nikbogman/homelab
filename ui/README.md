@@ -22,12 +22,12 @@ One bottom tab bar. Each page needs the caller's tailnet identity, like
 
 | Path | Page |
 |---|---|
-| `/` | **Home**: compute as a chip (cores lit while awake; 16 pins count down the idle window to suspend), why it woke, Wake and Suspend, a hub tile (memory used, uptime) and an apps tile with one square per stack. |
+| `/` | **Home** (the design's "Final v2"): an alerts panel only when something needs you (a hub Stack down, hub memory past 85%, the agent's firewall down, the agent needing a step at a terminal, or a connection it blocked in the last hour); compute as a chip (cores lit while awake; 16 pins count down the idle window to suspend), why it woke, Wake and Suspend; then three tiles, each a glyph: hub's memory as 18 cells coloured by who uses it with a line at 85%, the agent's face (idle, working, blocked, off) and up to three apps as squares. |
 | `/apps` | **Apps**: each stack, its hostname, whether it wakes compute, and its state. |
 | `/apps/{name}` | One stack: Open, state, pending Jobs, last request, services, and its settings (read-only: they live in its `x-route` block in deploys). |
 | `/activity` | Today and yesterday as bars with the day's wakes and suspends, then the log: who woke compute and how fast, why it slept, Jobs finished. The coding agent's commands, edits and fetches show only under `?filter=agent`; its sessions and the connections its firewall blocked show in All too. `?filter=compute`, `jobs` or `agent`; `?yesterday=1` shows yesterday's log. |
 | `/agent` | **Agent**: the coding agent on hub (deploys' `hub/agent`): its state and Remote Control's, Open in Claude, Stop and Start, its last 5 actions, memory against its cap, the sandbox firewall and what the sandbox allows. When it needs a one-time step at a terminal (sign-in, folder trust, enabling Remote Control), the command to run. |
-| `/system` | hub (hardware, memory, uptime, the program) and compute (state, last wake, hardware, disk; kept from its last awake moment while it sleeps); a gear opens `/settings`, the auto-wake and auto-suspend switches. |
+| `/system` | hub (its memory split by its Stacks, the hub program and the system, then a row each for the hub program and hub's Stacks, with Home Assistant's link) and compute (state, last wake, hardware, disk; kept from its last awake moment while it sleeps); a gear opens `/settings`, the auto-wake and auto-suspend switches. |
 
 ## How it works
 

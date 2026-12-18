@@ -9,6 +9,14 @@ const partial = { headers: { 'X-Partial': '1' } }
 let fastUntil = 0
 let timer = 0
 let touching = false // never swap the page under a finger
+let shown = app.innerHTML // the markup last swapped in, before any panel was opened
+
+// Swap in a page's markup, keeping open whichever <details id> were open.
+const swap = (html) => {
+  const open = [...app.querySelectorAll('details[id][open]')].map((d) => d.id)
+  app.innerHTML = shown = html
+  for (const id of open) document.getElementById(id)?.setAttribute('open', '')
+}
 
 const schedule = () => {
   clearTimeout(timer)
@@ -21,7 +29,7 @@ async function refresh() {
       const response = await fetch(location.href, partial)
       const html = await response.text()
       // Same markup: leave the DOM (and focus) alone.
-      if (response.ok && html !== app.innerHTML) app.innerHTML = html
+      if (response.ok && html !== shown) swap(html)
     } catch {}
   }
   schedule()
@@ -78,7 +86,7 @@ async function go(url, push) {
       history.replaceState({ y: scrollY }, '')
       history.pushState({ y: 0 }, '', url)
     }
-    app.innerHTML = html
+    swap(html)
     showError('')
     schedule()
   } catch {

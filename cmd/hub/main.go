@@ -8,11 +8,13 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/nikbogman/homelab/internal/agent"
 	"github.com/nikbogman/homelab/internal/eventlog"
 	"github.com/nikbogman/homelab/internal/hub"
+	"github.com/nikbogman/homelab/internal/hubstacks"
 	"github.com/nikbogman/homelab/internal/routes"
 	"github.com/nikbogman/homelab/internal/stacks"
 	"github.com/nikbogman/homelab/internal/tailnet"
@@ -78,6 +80,21 @@ func main() {
 	for _, action := range []string{"stop", "start"} {
 		mux.Handle("POST /agent/"+action, tailnet.RequireTailnetIdentity(agentWatch.Control(action)))
 	}
+	// hub's own Stacks, for the UI's memory split and alerts.
+	var hubStacks atomic.Pointer[[]hubstacks.Stack]
+	router.SetHubStacks(func() []hubstacks.Stack {
+		if s := hubStacks.Load(); s != nil {
+			return *s
+		}
+		return nil
+	})
+	go func() {
+		for {
+			s := hubstacks.Read(context.Background())
+			hubStacks.Store(&s)
+			time.Sleep(15 * time.Second)
+		}
+	}()
 	// The control page itself, built from the same data as /status.
 	ui.New(router.StatusJSON).Mount(mux, tailnet.RequireTailnetIdentity)
 

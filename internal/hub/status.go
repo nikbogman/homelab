@@ -9,6 +9,7 @@ import (
 
 	"github.com/nikbogman/homelab/internal/agent"
 	"github.com/nikbogman/homelab/internal/httpresponse"
+	"github.com/nikbogman/homelab/internal/hubstacks"
 	"github.com/nikbogman/homelab/internal/routes"
 	"github.com/nikbogman/homelab/internal/sysinfo"
 )
@@ -231,6 +232,17 @@ type status struct {
 	ProgramSince time.Time    `json:"program_since"`
 	// Agent is the coding agent on hub (package agent), nil until it's read.
 	Agent *agent.Status `json:"agent,omitempty"`
+	// HubStacks are hub's own Stacks, up or not and their memory; ProgramMem
+	// is this program's. The UI splits hub's memory by them.
+	HubStacks  []hubstacks.Stack `json:"hub_stacks,omitempty"`
+	ProgramMem uint64            `json:"program_mem,omitempty"`
+}
+
+// SetHubStacks adds hub's own Stacks to GET /status.
+func (g *Router) SetHubStacks(stacks func() []hubstacks.Stack) {
+	g.statusMu.Lock()
+	defer g.statusMu.Unlock()
+	g.hubStacks = stacks
 }
 
 // SetAgent adds the coding agent's status to GET /status.
@@ -278,11 +290,15 @@ func (g *Router) status() status {
 		}
 		st.Routes = append(st.Routes, rs)
 	}
-	agentStatus := g.agent
+	agentStatus, hubStacks := g.agent, g.hubStacks
 	g.statusMu.Unlock()
 	if agentStatus != nil {
 		st.Agent = agentStatus()
 	}
+	if hubStacks != nil {
+		st.HubStacks = hubStacks()
+	}
+	st.ProgramMem = hubstacks.ProgramMem()
 	st.Hub = sysinfo.Read("")
 	if st.Awake != nil && *st.Awake && g.autoWoken.Load() && st.AutoSuspend {
 		t := time.Unix(0, g.idleAt.Load())

@@ -10,7 +10,7 @@
     <link rel="manifest" href="/static/site.webmanifest?v={{v}}" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="/static/style.css?v={{v}}" />
     <script src="/static/ui.js?v={{v}}" defer></script>
   </head>
@@ -25,7 +25,7 @@
 {{define "app"}}
 <header class="top" data-state="{{.State}}">
   <a class="brand" href="/"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 32 32"><path d="M16 4L28 13V28H4V13Z" fill="none" stroke="currentColor" stroke-width="3"/><rect class="logo-light" x="17" y="15" width="7" height="7"/></svg><span>homelab</span></a>
-  <span class="meta mono">hub · always on</span>
+  <time class="mono clock">{{.Clock}}</time>
 </header>
 <main id="view" data-state="{{.State}}">
   {{if eq .Page "apps"}}{{template "apps" .}}
@@ -46,6 +46,12 @@
 {{define "meter"}}<span class="meter" role="img" aria-label="{{.Used}} of {{.Total}} {{.Unit}} used"><span style="width:{{printf "%.1f" .Percent}}%"></span></span>{{end}}
 
 {{define "home"}}
+{{if .Alerts}}<section class="panel alerts" aria-label="Alerts">
+  <h2>{{icon "no" 14}}{{len .Alerts}} need{{if eq (len .Alerts) 1}}s{{end}} attention</h2>
+  <ul>{{range .Alerts}}
+    <li><a class="row" href="{{.Href}}"><span class="alert-main">{{if .Bad}}<span class="bad">{{icon "no" 18}}</span>{{else}}<span class="warn">{{icon "warn" 18}}</span>{{end}}<span><span class="alert-title">{{.Title}}</span><span class="meta">{{.Detail}}</span></span></span>{{icon "next" 16}}</a></li>{{end}}
+  </ul>
+</section>{{end}}
 <section class="panel hero">
   <div class="hero-top">
     {{.Hero.Chip}}
@@ -53,99 +59,95 @@
       <h1>compute</h1>
       <span class="state state-{{.Hero.Kind}}" aria-live="polite">{{square .Hero.Kind 10}}{{.Hero.Word}}</span>
       {{with .Hero.Why}}<span class="meta">{{.}}</span>{{end}}
-      {{with .Hero.Timer}}<span class="mono">{{.}}</span>{{end}}
+      {{with .Hero.Timer}}<span class="{{if $.Hero.TimerMono}}mono timer{{else}}meta{{end}}">{{.}}</span>{{end}}
     </div>
   </div>
   <div class="actions">
-    <button type="button" class="btn{{if .Hero.CanWake}} btn-go{{end}}" data-post="/wake" data-busy="Waking…"{{if not .Hero.CanWake}} disabled{{end}}>{{icon "power" 18}}{{.Hero.WakeLabel}}</button>
-    <button type="button" class="btn{{if .Hero.CanSuspend}} btn-line{{end}}" data-post="/suspend" data-busy="Suspending…"{{if not .Hero.CanSuspend}} disabled{{end}}>Suspend</button>
+    <button type="button" class="btn{{if .Hero.CanWake}} btn-go{{end}}" data-post="/wake" data-busy="Waking…"{{if not .Hero.CanWake}} disabled{{end}}>{{if .Hero.CanWake}}{{icon "wake" 18}}{{end}}{{.Hero.WakeLabel}}</button>
+    <button type="button" class="btn{{if .Hero.CanSuspend}} btn-line{{end}}" data-post="/suspend" data-busy="Suspending…"{{if not .Hero.CanSuspend}} disabled{{end}}>{{if .Hero.CanSuspend}}{{icon "power" 18}}{{end}}Suspend</button>
   </div>
 </section>
-<div class="tiles">
-  <a class="panel tile" href="/system">
-    <span class="tile-head"><span>{{icon "system" 16}}hub</span></span>
-    {{with .Hub.Mem}}<span><span class="tile-big mono">{{.Used}}</span><span class="meta"> of {{.Total}} GB</span></span>{{template "meter" .}}{{end}}
-    <span class="meta">{{if .Hub.Up}}up {{.Hub.Up}}{{else}}always on{{end}}</span>
-  </a>
-  <a class="panel tile" href="/apps">
-    <span class="tile-head"><span>{{icon "apps" 16}}apps</span></span>
-    <span class="squares" role="img" aria-label="apps:{{range .Apps}} {{.Name}} {{.Word}},{{end}}">{{range $i, $a := .Apps}}{{if lt $i 6}}<span class="sq-cell">{{square $a.Kind 24}}<span class="mono">{{short $a.Name}}</span></span>{{end}}{{end}}</span>
-    <span class="meta">{{.AppsLine}}</span>
-  </a>
-  {{with .Agent}}{{if .Present}}<a class="panel tile" href="/agent">
-    <span class="tile-head"><span>{{icon "agent" 16}}agent</span></span>
-    <span class="state state-{{.Kind}}">{{square .Kind 10}}{{.Word}}</span>
-    {{with .Mem}}<span><span class="tile-big mono">{{.Used}}</span><span class="meta"> of {{.Total}} MB</span></span>{{template "meter" .}}{{end}}
-    {{if not .Firewall}}<span class="meta bad">firewall down</span>{{else if .Up}}<span class="meta">up {{.Up}}</span>{{end}}
-  </a>{{end}}{{end}}
+<div class="tiles" role="group" aria-label="Summary">{{range .Tiles}}
+  <a class="panel tile" href="{{.Href}}">
+    <span class="tile-head"><span>{{.Icon}}{{.Name}}</span>{{.Mark}}</span>
+    {{.Glyph}}
+    <span class="tile-caption{{with .Tone}} {{.}}{{end}}">{{.Caption}}</span>
+  </a>{{end}}
 </div>
 {{end}}
 
 {{define "agent"}}
-<h1 class="page-title">Agent</h1>
 {{with .Agent}}{{if .Present}}
 <section class="panel hero">
-  <div class="hero-text">
-    <h2>Claude Code</h2>
-    <span class="state state-{{.Kind}}" aria-live="polite">{{square .Kind 10}}{{.Word}}</span>
-    <span class="meta">{{if .Up}}up {{.Up}} · {{end}}Remote Control {{.Remote}}</span>
+  <div class="hero-top">
+    {{.Mark}}
+    <div class="hero-text">
+      <h1>agent</h1>
+      <span class="state state-{{.Kind}}" aria-live="polite">{{square .Kind 10}}{{.Word}}</span>
+      <span class="meta">{{.Session}}</span>
+    </div>
   </div>
-  {{if .URL}}<a class="btn btn-solid" href="{{.URL}}" target="_blank" rel="noopener">Open in Claude{{icon "open" 18}}</a>{{end}}
-  <div class="actions">
-    <button type="button" class="btn{{if .CanStop}} btn-line{{end}}" data-post="/agent/stop" data-busy="Stopping…" data-confirm="Stop the agent? Its session ends; files in /work stay."{{if not .CanStop}} disabled{{end}}>Stop</button>
+  {{if .URL}}<a class="btn btn-solid" href="{{.URL}}" target="_blank" rel="noopener">Open in Claude{{icon "open" 16}}</a>{{end}}
+  <div class="actions agent-actions">
+    <button type="button" class="btn{{if .CanStop}} btn-stop{{end}}" data-post="/agent/stop" data-busy="Stopping…" data-confirm="Stop the agent? Its session ends; files in /work stay."{{if not .CanStop}} disabled{{end}}>{{if .CanStop}}{{icon "stop" 16}}{{end}}Stop agent</button>
     <button type="button" class="btn{{if .CanStart}} btn-go{{end}}" data-post="/agent/start" data-busy="Starting…"{{if not .CanStart}} disabled{{end}}>Start</button>
   </div>
-  <p class="meta">Stop ends the container and its session. Files in /work stay.</p>
+  <p class="meta">Stop ends the container at once, and the session with it. Files in /work stay.</p>
 </section>
 {{if .Fix}}<section class="panel attention">
   <h2>It needs you once</h2>
   <p class="meta">{{.Fix}} The agent picks it up within 30 s.</p>
   <code class="mono command">{{.FixCommand}}</code>
 </section>{{end}}
-<section>
+<section class="block">
   <h2>Session</h2>
   <dl class="facts">
-    <dt>Remote Control</dt><dd>{{.Remote}}{{if .URL}}, as homelab in the Claude app{{end}}</dd>
     {{with .Started}}<dt>Started</dt><dd><span class="mono">{{.}}</span></dd>{{end}}
-    <dt>Container</dt><dd><span class="mono">{{.Container}}</span>, user node</dd>
-    {{with .Mem}}<dt>Memory</dt><dd>{{.Used}} of {{.Total}} MB{{template "meter" .}}</dd>{{end}}
+    <dt>Connected</dt><dd>{{if .URL}}Remote Control, as <span class="mono">homelab</span> in the Claude app{{else}}Remote Control {{.Remote}}{{end}}</dd>
+    <dt>Container</dt><dd><span class="mono">{{.Container}}</span>, Docker, user <span class="mono">node</span></dd>
+    <dt>Firewall</dt><dd>{{if .Firewall}}<span class="state state-up">{{square "up" 10}}active</span>{{else}}<span class="state bad">{{square "blocked" 10}}down: the agent won’t start</span>{{end}}</dd>
   </dl>
-  {{if .Mem}}<p class="meta">Docker stops it at the cap, so Home Assistant keeps its memory.</p>{{end}}
+  {{with .Mem}}<div class="mem">
+    <div class="mem-head"><span>Memory</span><span class="mono meta"><span class="hi">{{.Used}}</span> / {{.Total}} MB cap</span></div>
+    <div class="bar" role="img" aria-label="Memory {{.Used}} of {{.Total}} megabytes"><span style="width:{{printf "%.1f" .Percent}}%"></span></div>
+  </div>{{end}}
+  {{with .MemNote}}<p class="meta small">{{.}}</p>{{end}}
 </section>
-<section>
+<section class="block">
   <h2>Last 5 actions</h2>
-  {{if .Actions}}<ol class="list log" aria-label="Last 5 actions">{{template "log" .Actions}}</ol>
-  <a class="row" href="/activity?filter=agent"><span>See all in Activity</span>{{icon "next" 16}}</a>
+  {{if .Rows}}<ol class="actions-log">{{range .Rows}}
+    <li{{if .Blocked}} class="blocked"{{end}}><time class="mono meta" datetime="{{.At.Format "2006-01-02T15:04:05Z07:00"}}">{{clock .At}}</time>{{if .Blocked}}<span class="what">{{icon "no" 16}}<span><span class="strong">{{.Title}}</span><span class="meta">{{.Detail}}</span></span></span>{{else}}<span class="what"><span><span><span class="tag mono">{{.Tag}}</span><span{{if .Mono}} class="mono"{{end}}>{{.Title}}</span></span>{{with .Detail}}<span class="meta">{{.}}</span>{{end}}</span></span>{{end}}</li>{{end}}
+  </ol>
+  <a class="row see-all" href="/activity?filter=agent"><span>See all in Activity</span>{{icon "next" 16}}</a>
   {{else}}<p class="meta">Nothing in the last 48 h. Its commands, edits and fetches show here, and anything its firewall blocks.</p>{{end}}
 </section>
-<section>
-  <h2>Sandbox</h2>
-  <dl class="facts">
-    <dt>Firewall</dt><dd>{{if .Firewall}}<span class="state state-up">{{square "up" 10}}active</span>{{else}}<span class="state bad">{{square "unknown" 10}}down: the agent won’t start</span>{{end}}</dd>
-  </dl>
+<details class="panel sandbox" id="sandbox">
+  <summary><span>Sandbox</span><span class="mono meta">open 1 · blocked 5{{icon "down" 16}}</span></summary>
   <ul class="rules">
     <li>{{icon "yes" 16}}Reach the internet</li>
     <li class="no">{{icon "no" 16}}Reach the LAN or the tailnet</li>
     <li class="no">{{icon "no" 16}}Reach hub itself: SSH, Home Assistant</li>
     <li class="no">{{icon "no" 16}}Write outside /work and its home folder</li>
     <li class="no">{{icon "no" 16}}Run as root, or control Docker</li>
-    <li class="no">{{icon "no" 16}}Use more than its memory cap or 2 CPUs</li>
+    <li class="no">{{icon "no" 16}}Use more than {{with .Mem}}{{.Total}} MB{{else}}its memory cap{{end}} or 2 CPUs</li>
   </ul>
   <p class="meta">Set in the deploys repo, in <span class="mono">hub/agent/compose.yml</span>; a push applies it.</p>
-</section>
-{{else}}<p class="meta">No agent on hub. It’s the <span class="mono">hub/agent</span> stack in the deploys repo; it shows here once it runs.</p>{{end}}{{end}}
+</details>
+{{else}}<h1 class="page-title">Agent</h1>
+<p class="meta">No agent on hub. It’s the <span class="mono">hub/agent</span> stack in the deploys repo; it shows here once it runs.</p>{{end}}{{end}}
 {{end}}
 
 {{define "apps"}}
 <h1 class="page-title">Apps</h1>
 <p class="meta lead">Stacks on compute. Tap one for its status and settings.</p>
 {{if .Apps}}<ul class="list">{{range .Apps}}
-  <li><a class="row" href="/apps/{{.Name}}">
+  <li><a class="row app-row" href="/apps/{{.Name}}">
     <span class="row-main">
       <span class="row-title">{{.Name}}</span>
       <span class="mono meta">{{if .Routed}}{{.Host}} · {{if .Wake}}wakes compute{{else}}doesn’t wake compute{{end}}{{else}}internal · not routed{{end}}</span>
+      <span class="state state-{{.Kind}}">{{square .Kind 14}}{{.Word}}</span>
     </span>
-    <span class="state state-{{.Kind}}">{{square .Kind 10}}{{.Word}}</span>
+    {{icon "next" 16}}
   </a></li>{{end}}
 </ul>{{else}}<p class="meta">No stacks in deploys yet.</p>{{end}}
 <p class="meta">New apps appear here after their first deploy from the deploys repo.</p>
@@ -177,42 +179,45 @@
 {{end}}
 
 {{define "log"}}{{range .}}
-  <li><time class="mono meta" datetime="{{.At.Format "2006-01-02T15:04:05Z07:00"}}">{{clock .At}}</time>{{square .Kind 10}}<span class="row-main"><span>{{.Title}}</span>{{with .Detail}}<span class="meta">{{.}}</span>{{end}}</span></li>{{end}}{{end}}
+  <li{{if .Blocked}} class="blocked"{{end}}><time class="mono meta" datetime="{{.At.Format "2006-01-02T15:04:05Z07:00"}}">{{clock .At}}</time><span class="log-mark">{{square .Kind 14}}</span><span class="row-main"><span><span class="tag mono">{{.Tag}}</span><span{{if .Mono}} class="mono"{{end}}>{{.Title}}</span></span>{{with .Detail}}<span class="meta">{{.}}</span>{{end}}</span></li>{{end}}{{end}}
 
 {{define "activity"}}
 <h1 class="page-title">Activity</h1>
 <section class="days">
-  {{range .Activity.Days}}<div class="day"><span class="meta">{{.Name}}</span><div class="track" role="img" aria-label="{{.Label}}">{{range .Spans}}<span style="left:{{printf "%.2f" .Left}}%;width:{{printf "%.2f" .Width}}%"></span>{{end}}</div></div>{{end}}
+  {{with .Activity.Day}}<div class="track" role="img" aria-label="{{.Label}}">{{range .Spans}}<span style="left:{{printf "%.2f" .Left}}%;width:{{printf "%.2f" .Width}}%"></span>{{end}}<i style="left:{{printf "%.2f" .Now}}%"></i></div>{{end}}
   <div class="axis mono" aria-hidden="true"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
-  <p class="mono meta">{{.Activity.Summary}}</p>
+  {{with .Activity.AwakeFor}}<p class="mono meta summary"><span>{{square "up" 10}}{{.}}</span><span>{{$.Activity.Counts}}</span></p>{{end}}
 </section>
-<nav class="filters" aria-label="Show">{{range .Activity.Filters}}<a class="filter" href="/activity?filter={{index . 0}}"{{if eq $.Activity.Filter (index . 0)}} aria-current="true"{{end}}>{{index . 1}}</a>{{end}}</nav>
+<nav class="filters" aria-label="Show">{{range .Activity.Filters}}<a class="filter" href="/activity?filter={{index . 0}}"{{if eq $.Activity.Filter (index . 0)}} aria-current="true"{{end}}>{{if eq $.Activity.Filter (index . 0)}}{{icon "yes" 12}}{{end}}{{index . 1}}</a>{{end}}</nav>
 <ol class="list log" aria-label="Today">{{template "log" .Activity.Today}}{{if not .Activity.Today}}<li class="meta">Nothing yet today</li>{{end}}</ol>
 {{if .Activity.HasOlder}}{{if .Activity.ShowOlder}}<h2>Yesterday</h2><ol class="list log" aria-label="Yesterday">{{template "log" .Activity.Older}}</ol>
-{{else}}<a class="btn btn-line" href="/activity?filter={{.Activity.Filter}}&amp;yesterday=1">Show yesterday</a>{{end}}{{end}}
+{{else}}<a class="text-link" href="/activity?filter={{.Activity.Filter}}&amp;yesterday=1">Show yesterday</a>{{end}}{{end}}
 {{end}}
 
 {{define "system"}}
 <div class="title-row"><h1 class="page-title">System</h1><a class="icon-btn" href="/settings" aria-label="Settings">{{icon "gear" 20}}</a></div>
-<section class="panel">
-  <h2>hub</h2>
-  <dl class="facts">
-    <dt>Role</dt><dd>always on · wakes compute, proxies the apps</dd>
-    {{with .Hub.Model}}<dt>Hardware</dt><dd>{{.}}</dd>{{end}}
-    {{with .Hub.Mem}}<dt>Memory</dt><dd>{{.Used}} of {{.Total}} GB used{{template "meter" .}}</dd>{{end}}
-    {{with .Hub.Up}}<dt>Up</dt><dd>{{.}}</dd>{{end}}
-    <dt>Program</dt><dd>{{if .Hub.ProgramUp}}up {{.Hub.ProgramUp}}{{else}}running{{end}}</dd>
-  </dl>
+<section class="panel machine">
+  <div class="machine-head"><h2>{{icon "hub" 16}}hub</h2><span class="mono meta">{{with .Hub.Model}}{{.}}{{end}}{{with .Hub.Up}} · up {{.}}{{end}}</span></div>
+  {{with .HubMem}}<div class="mem">
+    <div class="mem-head"><span class="mem-label">Memory{{if .Warn}} <span class="warn">{{icon "warn" 14}}{{.Percent}}% used</span>{{end}}</span><span class="mono meta"><span class="hi">{{.Free}}</span> free</span></div>
+    <div class="bar split" role="img" aria-label="Memory:{{range .Split}} {{.Label}},{{end}} {{.Free}} free of {{.Total}} GB">{{range .Split}}<span style="width:{{printf "%.1f" .Percent}}%;background:{{.Color}}"></span>{{end}}</div>
+    <div class="legend mono">{{range .Split}}<span><i style="background:{{.Color}}"></i>{{.Label}}</span>{{end}}</div>
+  </div>{{end}}
+  <ul class="machine-rows">{{range .HubRows}}
+    <li>{{if .Href}}<a class="row" href="{{.Href}}"{{if .External}} target="_blank" rel="noopener"{{end}}>{{else}}<span class="row">{{end}}
+      <span class="row-main"><span class="row-name">{{.Name}}</span>{{with .Detail}}<span class="meta">{{.}}</span>{{end}}{{with .LinkText}}<span class="link">{{.}}</span>{{end}}</span>
+      {{if .Up}}<span class="state">{{square "up" 10}}{{.Word}}</span>{{else if eq .Word "down"}}<span class="state bad strong">{{square "blocked" 12}}down</span>{{else}}<span class="state">{{square "asleep" 10}}{{.Word}}</span>{{end}}
+    {{if .Href}}</a>{{else}}</span>{{end}}</li>{{end}}
+  </ul>
 </section>
-<section class="panel">
-  <h2>compute</h2>
+<section class="panel machine">
+  <div class="machine-head"><h2>{{icon "compute" 16}}compute</h2><span class="state state-{{.Compute.Kind}}">{{square .Compute.Kind 10}}{{.State}}</span></div>
   <dl class="facts">
-    <dt>State</dt><dd><span class="state state-{{.Compute.Kind}}">{{square .Compute.Kind 10}}{{.State}}</span></dd>
+    {{with .Compute.Hardware}}<dt>Hardware</dt><dd>{{.}}</dd>{{end}}
     {{with .Compute.Since}}<dt>Since</dt><dd>{{.}}</dd>{{end}}
     {{with .Compute.LastWake}}<dt>Last wake</dt><dd>{{.}}</dd>{{end}}
-    {{with .Compute.Hardware}}<dt>Hardware</dt><dd>{{.}}</dd>{{end}}
-    {{with .Compute.Disk}}<dt>Disk</dt><dd>{{.Used}} of {{.Total}} GB used{{template "meter" .}}</dd>{{end}}
-    <dt>Apps</dt><dd>{{len .Apps}}</dd>
+    {{with .Compute.Disk}}<dt>Disk</dt><dd class="disk"><span class="mono">{{.Used}} <span class="meta">/ {{.Total}} GB</span></span><span class="bar thin" role="img" aria-label="Disk {{printf "%.0f" .Percent}} percent used"><span style="width:{{printf "%.1f" .Percent}}%"></span></span></dd>{{end}}
+    {{if .Apps}}<dt>Stacks</dt><dd class="stacks">{{range .Apps}}<span>{{.Name}}{{if eq .Kind "jobs"}} <span class="warn small">{{.Word}}</span>{{end}}</span>{{end}}</dd>{{end}}
   </dl>
   {{with .Compute.AsOf}}<p class="meta">Hardware and disk as of {{.}}, when compute was last awake.</p>{{end}}
 </section>
