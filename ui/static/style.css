@@ -811,8 +811,7 @@ section.block h2 {
   stroke-width: 2.4;
 }
 .block .facts {
-  grid-template-columns: 104px 1fr;
-  gap: 8px 12px;
+  gap: 8px 16px;
   line-height: 20px;
 }
 .mem {
@@ -862,6 +861,11 @@ section.block h2 {
   line-height: 18px;
   color: var(--muted);
 }
+.legend span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .legend i {
   display: inline-block;
   width: 8px;
@@ -903,7 +907,7 @@ section.block h2 {
 }
 .actions-log li.blocked {
   padding: 12px;
-  margin: 6px 0;
+  margin: 6px -12px; /* out by its padding, so its time lines up with the rows' */
   border: 1px solid var(--bad);
   border-radius: 8px;
   background: #1a0f0e;
@@ -1069,7 +1073,6 @@ section.block h2 {
   text-decoration: underline;
 }
 .machine .facts {
-  grid-template-columns: 92px 1fr;
   line-height: 20px;
 }
 .disk,
@@ -1094,4 +1097,41 @@ section.block h2 {
 .app-row > svg {
   color: var(--muted);
   flex-shrink: 0;
+}
+
+/* Fixes from screenshots at 360, 390 and 412 px wide. */
+/* Labels take the width of the longest one ("Wakes compute"), never less
+   than the design's column, and never break. */
+.facts {
+  grid-template-columns: 112px minmax(0, 1fr); /* one width everywhere, so sections line up; fits "Wakes compute" */
+  column-gap: 16px;
+  align-items: baseline;
+  line-height: 20px;
+}
+.facts dt {
+  white-space: nowrap;
+}
+/* A file name or a key in a sentence stays whole. */
+.meta .mono {
+  white-space: nowrap;
+}
+/* hub's board name is long; it gets its own line under the heading. */
+.machine .model {
+  margin-top: -10px;
+  font-size: 12px;
+}
+/* Phones narrower than the design: the chip and the agent's mark shrink so
+   the text beside them keeps its lines. */
+@media (max-width: 420px) {
+  .chip {
+    width: 112px;
+    height: 112px;
+  }
+  .mark {
+    width: 88px;
+    height: 88px;
+  }
+  .hero-top {
+    gap: 14px;
+  }
 }

@@ -144,7 +144,7 @@ func TestHeroAsleepSaysWhyAndHowFast(t *testing.T) {
 	mux := http.NewServeMux()
 	New(func() []byte { return fakeStatus(false) }).Mount(mux, func(h http.Handler) http.Handler { return h })
 	_, body := get(t, mux, "/", false)
-	if !strings.Contains(body, ", idle") || !strings.Contains(body, "Opening an app wakes it in ~7 s") {
+	if !strings.Contains(body, ", idle") || !strings.Contains(body, "Opening an app wakes it in ~7"+nbsp+"s") {
 		t.Fatalf("asleep hero: %s", body)
 	}
 }

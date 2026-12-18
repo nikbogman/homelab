@@ -171,7 +171,7 @@
 <section>
   <h2>{{.Name}} settings</h2>
   <dl class="facts">
-    <dt>Wakes compute</dt><dd>{{if .Routed}}{{if .Wake}}yes, a request wakes compute (~7 s){{else}}no, waits until compute is up{{end}}{{else}}not routed{{end}}</dd>
+    <dt>Wakes compute</dt><dd>{{if .Routed}}{{if .Wake}}yes, a request wakes compute (~7&nbsp;s){{else}}no, waits until compute is up{{end}}{{else}}not routed{{end}}</dd>
   </dl>
   <p class="meta">Set in the deploys repo, in <span class="mono">{{.Name}}/compose.yml</span>’s <span class="mono">x-route</span> block; a push applies it.</p>
 </section>
@@ -197,7 +197,8 @@
 {{define "system"}}
 <div class="title-row"><h1 class="page-title">System</h1><a class="icon-btn" href="/settings" aria-label="Settings">{{icon "gear" 20}}</a></div>
 <section class="panel machine">
-  <div class="machine-head"><h2>{{icon "hub" 16}}hub</h2><span class="mono meta">{{with .Hub.Model}}{{.}}{{end}}{{with .Hub.Up}} · up {{.}}{{end}}</span></div>
+  <div class="machine-head"><h2>{{icon "hub" 16}}hub</h2>{{with .Hub.Up}}<span class="mono meta">up {{.}}</span>{{end}}</div>
+  {{with .Hub.Model}}<p class="meta model">{{.}}</p>{{end}}
   {{with .HubMem}}<div class="mem">
     <div class="mem-head"><span class="mem-label">Memory{{if .Warn}} <span class="warn">{{icon "warn" 14}}{{.Percent}}% used</span>{{end}}</span><span class="mono meta"><span class="hi">{{.Free}}</span> free</span></div>
     <div class="bar split" role="img" aria-label="Memory:{{range .Split}} {{.Label}},{{end}} {{.Free}} free of {{.Total}} GB">{{range .Split}}<span style="width:{{printf "%.1f" .Percent}}%;background:{{.Color}}"></span>{{end}}</div>

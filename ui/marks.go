@@ -322,3 +322,6 @@ var icons = map[string]string{
 func icon(name string, size int) template.HTML {
 	return template.HTML(fmt.Sprintf(`<svg aria-hidden="true" width="%d" height="%d" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square">%s</svg>`, size, size, icons[name]))
 }
+
+// nbsp keeps a number and its unit ("~7 s") on one line.
+var nbsp = string(rune(0x00A0))

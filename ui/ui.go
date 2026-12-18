@@ -384,7 +384,7 @@ func buildHero(st Status, now time.Time, state string) hero {
 		if st.AutoWake && wakes {
 			h.Timer = "Opening an app wakes it"
 			if st.LastWakeSeconds > 0 {
-				h.Timer += " in ~" + strconv.Itoa(int(math.Round(st.LastWakeSeconds))) + " s"
+				h.Timer += " in ~" + strconv.Itoa(int(math.Round(st.LastWakeSeconds))) + nbsp + "s"
 			}
 		}
 	}

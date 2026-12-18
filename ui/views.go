@@ -106,7 +106,11 @@ func buildHubMem(st Status) *hubMem {
 		m.Split = append(m.Split, segment{Label: label + " " + mb(bytes), Color: color, Percent: float64(bytes) / float64(total) * 100})
 	}
 	for i, s := range stacks {
-		add(prettyName(s.Name), s.MemUsed, palette[i%len(palette)])
+		label := prettyName(s.Name)
+		if s.Name == "homeassistant" {
+			label = "Home Asst." // the legend's column fits this, not the full name
+		}
+		add(label, s.MemUsed, palette[i%len(palette)])
 	}
 	add("hub program", st.ProgramMem, "#6B6B6B")
 	add("system", rest, "#4A4A4A")
@@ -417,6 +421,8 @@ func actionRows(st *agent.Status, n int) []actionRow {
 			if r.Detail == "" {
 				r.Detail = "fetched"
 			}
+		case "session":
+			r.Title, r.Detail = strings.TrimPrefix(a.Title, "session "), a.Detail
 		default:
 			r.Detail = a.Detail
 		}
