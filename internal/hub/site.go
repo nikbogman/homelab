@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nikbogman/homelab/internal/httpresponse"
 	"github.com/nikbogman/homelab/internal/hubdocker"
 	"github.com/nikbogman/homelab/internal/routes"
 	"github.com/nikbogman/homelab/internal/status"
@@ -77,7 +76,7 @@ func NewSite(c SiteConfig) (*Site, error) {
 	m.Handle("POST /suspend", authOrLoopback(c.Power.SuspendHandler()))
 	m.Handle("POST /settings", auth(c.Power.SettingsHandler())) // GET /settings is the UI's page
 	m.Handle("GET /status", auth(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		httpresponse.WriteJSON(w, http.StatusOK, s.Status())
+		writeJSON(w, http.StatusOK, s.Status())
 	})))
 	if c.Docker != nil {
 		for _, action := range []string{"stop", "start"} {

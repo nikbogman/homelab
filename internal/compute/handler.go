@@ -3,10 +3,10 @@
 package compute
 
 import (
+	"encoding/json"
 	"net/http"
 	"sync"
 
-	"github.com/nikbogman/homelab/internal/httpresponse"
 	"github.com/nikbogman/homelab/internal/sysinfo"
 	"github.com/nikbogman/homelab/internal/tailnet"
 )
@@ -61,7 +61,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) handleHealth(w http.ResponseWriter, r *http.Request) {
 	h.reachability.noteReachable(h.logger)
 	// compute's hardware too: the UI shows it, and keeps it while compute sleeps.
-	httpresponse.WriteJSON(w, http.StatusOK, struct {
+	writeJSON(w, http.StatusOK, struct {
 		Reachable bool `json:"reachable"`
 		sysinfo.Info
 	}{true, sysinfo.Read(h.DiskPath)})
@@ -73,10 +73,16 @@ func (h *Handler) handleSuspend(w http.ResponseWriter, r *http.Request) {
 
 	if err := h.suspender.Suspend(); err != nil {
 		h.logger.SendEvent("suspend_failed", "failed", &identity, nil)
-		httpresponse.WriteJSON(w, http.StatusInternalServerError, map[string]string{"suspend": "failed"})
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"suspend": "failed"})
 		return
 	}
 
 	h.logger.SendEvent("suspend_succeeded", "succeeded", &identity, nil)
-	httpresponse.WriteJSON(w, http.StatusOK, map[string]string{"suspend": "succeeded"})
+	writeJSON(w, http.StatusOK, map[string]string{"suspend": "succeeded"})
+}
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
 }

@@ -1,10 +1,10 @@
 package hub
 
 import (
+	"encoding/json"
 	"net/http"
 	"strconv"
 
-	"github.com/nikbogman/homelab/internal/httpresponse"
 	"github.com/nikbogman/homelab/internal/tailnet"
 )
 
@@ -14,10 +14,10 @@ import (
 func (p *Power) WakeHandler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if err := p.Wake(tailnet.GetCallerIdentity(r)); err != nil {
-			httpresponse.WriteJSON(w, http.StatusInternalServerError, map[string]string{"wake": "failed"})
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"wake": "failed"})
 			return
 		}
-		httpresponse.WriteJSON(w, http.StatusOK, map[string]string{"wake": "succeeded"})
+		writeJSON(w, http.StatusOK, map[string]string{"wake": "succeeded"})
 	})
 }
 
@@ -26,10 +26,10 @@ func (p *Power) WakeHandler() http.Handler {
 func (p *Power) SuspendHandler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if err := p.Suspend(r.Context(), tailnet.GetCallerIdentity(r)); err != nil {
-			httpresponse.WriteJSON(w, http.StatusBadGateway, map[string]string{"suspend": "failed"})
+			writeJSON(w, http.StatusBadGateway, map[string]string{"suspend": "failed"})
 			return
 		}
-		httpresponse.WriteJSON(w, http.StatusOK, map[string]string{"suspend": "succeeded"})
+		writeJSON(w, http.StatusOK, map[string]string{"suspend": "succeeded"})
 	})
 }
 
@@ -52,6 +52,12 @@ func (p *Power) SettingsHandler() http.Handler {
 		}
 		p.SetSwitches(tailnet.GetCallerIdentity(req), set[0], set[1])
 		wake, suspend := p.Switches()
-		httpresponse.WriteJSON(w, http.StatusOK, map[string]bool{"wake": wake, "suspend": suspend})
+		writeJSON(w, http.StatusOK, map[string]bool{"wake": wake, "suspend": suspend})
 	})
+}
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
 }
