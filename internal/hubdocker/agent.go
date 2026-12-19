@@ -168,7 +168,7 @@ func (w *Watch) read(ctx context.Context) *Agent {
 		return st
 	}
 	dir := w.scope(id)
-	st.MemUsed = readUint(dir + "memory.current")
+	st.MemUsed = workingSet(dir)
 	st.MemLimit = readUint(dir + "memory.max") // "max" (no cap) reads as 0
 	st.OOMKills, st.cpuUsec, st.CPULimit = oomKills(dir), cpuUsec(dir), cpuLimit(dir)
 	logs, _ := w.run(ctx, "docker", "logs", "--tail", "40", AgentContainer)

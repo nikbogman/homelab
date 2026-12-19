@@ -38,6 +38,11 @@ func TestCgroupCounters(t *testing.T) {
 	if got := cpuLimit(dir); got != 2 {
 		t.Errorf("cpuLimit = %v", got)
 	}
+	os.WriteFile(dir+"memory.current", []byte("671088640\n"), 0o644)
+	os.WriteFile(dir+"memory.stat", []byte("anon 200000000\nfile 400000000\ninactive_file 300000000\n"), 0o644)
+	if got := workingSet(dir); got != 371088640 {
+		t.Errorf("workingSet = %d", got)
+	}
 	if got := oomKills(dir); got != 2 {
 		t.Errorf("oomKills = %d", got)
 	}

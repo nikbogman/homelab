@@ -90,3 +90,18 @@ func cpuLimit(dir string) float64 {
 	}
 	return q / p
 }
+
+// workingSet is a cgroup's memory less its inactive file cache, as `docker
+// stats` counts it: the kernel drops that cache before it kills anything, so
+// memory.current alone sits at the cap after any build.
+func workingSet(dir string) uint64 {
+	cur := readUint(dir + "memory.current")
+	b, _ := os.ReadFile(dir + "memory.stat")
+	for line := range strings.Lines(string(b)) {
+		if v, ok := strings.CutPrefix(line, "inactive_file "); ok {
+			n, _ := strconv.ParseUint(strings.TrimSpace(v), 10, 64)
+			return cur - min(cur, n)
+		}
+	}
+	return cur
+}
