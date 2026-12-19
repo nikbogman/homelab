@@ -33,7 +33,7 @@ _Avoid_: hostd
 Names for the hub program's modules, so code and talk about it agree.
 
 **Power**:
-compute's power state as the hub program drives and sees it: Wake, Reachable, Suspend (by the UI, or once idle after an auto-wake), compute's history and the auto-wake and auto-suspend switches, saved across restarts. One module ([`internal/hub/power.go`](internal/hub/power.go)).
+compute's power state as the hub program drives and sees it: Wake, Reachable, Suspend (by the UI, or once idle after an auto-wake), compute's history and the auto-wake and auto-suspend switches, saved across restarts. One module, `Power` in [`internal/hub`](internal/hub/power.go).
 _Avoid_: router (that only proxies routes)
 
 **Site**:
