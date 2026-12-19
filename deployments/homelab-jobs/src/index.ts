@@ -206,7 +206,7 @@ const unauthorized = () => new Response("unauthorized", { status: 401 });
 
 // Apps on Cloudflare call enqueue/get over a service binding (no token);
 // everything else uses fetch with a bearer.
-export default class HiveJobs extends WorkerEntrypoint<Env> {
+export default class HomelabJobs extends WorkerEntrypoint<Env> {
   private jobs() {
     return this.env.JOBS.get(this.env.JOBS.idFromName("jobs"));
   }

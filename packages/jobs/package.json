@@ -1,6 +1,6 @@
 {
   "name": "@homelab/jobs",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Enqueue Jobs for homelab's Stacks and read their results.",
   "type": "module",
   "exports": { ".": "./index.ts" },

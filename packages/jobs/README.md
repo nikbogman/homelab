@@ -7,8 +7,8 @@ import { createJobs, defineJob } from "@homelab/jobs";
 
 export const scrape = defineJob<{ reelId: string }, { title: string }>("unreel", "scrape");
 
-// In a Worker, with a service binding: "services": [{ "binding": "HIVE_JOBS", "service": "homelab-jobs" }]
-const jobs = createJobs(env.HIVE_JOBS);
+// In a Worker, with a service binding: "services": [{ "binding": "JOBS", "service": "homelab-jobs" }]
+const jobs = createJobs(env.JOBS);
 // Anywhere else: createJobs({ url: "https://homelab-jobs.<account>.workers.dev", token })
 
 const { id } = await jobs.enqueue(scrape, { reelId });

@@ -29,7 +29,7 @@ export function defineJob<P, R>(stack: string, type: string): JobDef<P, R> {
 }
 
 // What a service binding to homelab-jobs exposes (its WorkerEntrypoint).
-export interface HiveJobsBinding {
+export interface JobsBinding {
   enqueue(stack: string, type: string, payload: unknown): Promise<{ id: string }>;
   get(id: string): Promise<Job | null>;
 }
@@ -41,8 +41,8 @@ export interface Jobs {
   wait<P, R>(def: JobDef<P, R>, id: string, opts?: { every?: number; timeout?: number }): Promise<R>;
 }
 
-export function createJobs(via: HiveJobsBinding | { url: string; token: string }): Jobs {
-  const api: HiveJobsBinding = "enqueue" in via ? via : http(via.url.replace(/\/$/, ""), via.token);
+export function createJobs(via: JobsBinding | { url: string; token: string }): Jobs {
+  const api: JobsBinding = "enqueue" in via ? via : http(via.url.replace(/\/$/, ""), via.token);
   const jobs: Jobs = {
     enqueue: (def, payload) => api.enqueue(def.stack, def.type, payload),
     get: async (def, id) => (await api.get(id)) as Job<any, any> | null,
@@ -61,7 +61,7 @@ export function createJobs(via: HiveJobsBinding | { url: string; token: string }
   return jobs;
 }
 
-function http(url: string, token: string): HiveJobsBinding {
+function http(url: string, token: string): JobsBinding {
   const call = async (path: string, init?: RequestInit) => {
     const res = await fetch(url + path, {
       ...init,
