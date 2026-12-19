@@ -17,7 +17,7 @@ import (
 func newSite(t *testing.T, p *Power, rs routes.Routes) *Site {
 	t.Helper()
 	h, err := NewSite(SiteConfig{Hostname: "homelab", DNSName: "homelab.tail1.ts.net.", BindHost: "127.0.0.1", Routes: rs, Power: p,
-		Docker: hubdocker.New(noopLogger{})}) // mounts /agent/*; never runs docker here
+		Docker: hubdocker.New(noopLogger{}, "")}) // mounts /agent/*; never runs docker here
 	if err != nil {
 		t.Fatal(err)
 	}

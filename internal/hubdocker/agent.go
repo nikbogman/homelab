@@ -82,8 +82,10 @@ type Watch struct {
 	kick     chan struct{}
 }
 
-func New(l logger) *Watch {
-	return &Watch{logger: l, run: command, cgroup: "/sys/fs/cgroup/system.slice", kick: make(chan struct{}, 1)}
+// New watches hub's Docker; usageFile keeps the agent's last day of Usage
+// across restarts ("" for memory only).
+func New(l logger, usageFile string) *Watch {
+	return &Watch{logger: l, run: command, cgroup: "/sys/fs/cgroup/system.slice", kick: make(chan struct{}, 1), usage: usageLog{file: usageFile}}
 }
 
 func command(ctx context.Context, name string, args ...string) ([]byte, error) {
@@ -108,6 +110,7 @@ func (w *Watch) Projects() []Project {
 
 // Run reads Docker every `every`, and at once after the agent's Stop or Start.
 func (w *Watch) Run(ctx context.Context, every time.Duration) {
+	w.usage.load()
 	for {
 		ag, ps := w.read(ctx), w.readProjects(ctx)
 		if ag.State == "running" {

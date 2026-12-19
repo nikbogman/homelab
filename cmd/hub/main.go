@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/nikbogman/homelab/internal/eventlog"
@@ -51,7 +52,7 @@ func main() {
 	go power.Run(context.Background())
 
 	// hub's Docker: its own Stacks and the coding agent, for the UI.
-	docker := hubdocker.New(logger)
+	docker := hubdocker.New(logger, filepath.Join(filepath.Dir(cfg.StateFile), "agent-usage.json"))
 	go docker.Run(context.Background(), 15*time.Second)
 
 	site, err := hub.NewSite(hub.SiteConfig{

@@ -1,6 +1,7 @@
 package hubdocker
 
 import (
+	"encoding/json"
 	"os"
 	"strconv"
 	"strings"
@@ -20,9 +21,10 @@ const (
 	usageKept   = 24 * time.Hour
 )
 
-// ponytail: kept in memory, so a hub restart (a self-update) starts the day
-// over; write it to /var/lib/hub if the gap matters.
+// usageLog is the last day of Usage, saved to file (when set) at each new
+// bucket, so a hub restart (a self-update) keeps the day.
 type usageLog struct {
+	file    string
 	buckets []Usage
 	cpuUsec uint64 // the cgroup's CPU counter at the last read
 	cpuAt   time.Time
@@ -31,6 +33,7 @@ type usageLog struct {
 // add records one read: mem in bytes and the cgroup's cumulative CPU time.
 // The first read after a (re)start only sets the CPU baseline.
 func (u *usageLog) add(now time.Time, mem, cpuUsec uint64) {
+	before := len(u.buckets)
 	cores := 0.0
 	if !u.cpuAt.IsZero() && cpuUsec >= u.cpuUsec && now.After(u.cpuAt) {
 		cores = float64(cpuUsec-u.cpuUsec) / float64(now.Sub(u.cpuAt).Microseconds())
@@ -48,6 +51,26 @@ func (u *usageLog) add(now time.Time, mem, cpuUsec uint64) {
 		i++
 	}
 	u.buckets = u.buckets[i:]
+	if len(u.buckets) != before || i > 0 {
+		u.save()
+	}
+}
+
+// load reads the saved day, if any; a missing or bad file starts empty.
+func (u *usageLog) load() {
+	if b, err := os.ReadFile(u.file); err == nil {
+		json.Unmarshal(b, &u.buckets)
+	}
+}
+
+func (u *usageLog) save() {
+	if u.file == "" {
+		return
+	}
+	b, _ := json.Marshal(u.buckets)
+	if os.WriteFile(u.file+".tmp", b, 0o644) == nil {
+		os.Rename(u.file+".tmp", u.file)
+	}
 }
 
 // stop forgets the CPU baseline: a new container starts its counter at zero.

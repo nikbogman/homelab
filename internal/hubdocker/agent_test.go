@@ -45,7 +45,7 @@ func fake(t *testing.T, inspect, logs string) (*Watch, *[]string) {
 	os.WriteFile(filepath.Join(scope, "memory.max"), []byte("671088640\n"), 0o644)
 	var calls []string
 	var mu sync.Mutex
-	w := New(nopLogger{})
+	w := New(nopLogger{}, "")
 	w.cgroup = dir
 	w.home = dir // no hook log there: none yet
 	w.run = func(_ context.Context, name string, args ...string) ([]byte, error) {
@@ -128,7 +128,7 @@ func TestActions(t *testing.T) {
 {"__REALTIME_TIMESTAMP":"` + us(15) + `","MESSAGE":"agent-blocked: IN=br-1 OUT= SRC=172.30.0.2 DST=172.30.0.1 PROTO=ICMP TYPE=8"}
 {"__REALTIME_TIMESTAMP":"` + us(14) + `","MESSAGE":"agent-blocked: IN=br-1 OUT= SRC=172.30.0.2 DST=224.0.0.252 PROTO=UDP SPT=5355 DPT=5355"}
 `
-	w := New(nopLogger{})
+	w := New(nopLogger{}, "")
 	w.home = dir
 	w.run = func(_ context.Context, name string, args ...string) ([]byte, error) {
 		if name == "journalctl" {

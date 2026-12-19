@@ -47,3 +47,17 @@ func TestCgroupCounters(t *testing.T) {
 		t.Errorf("oomKills = %d", got)
 	}
 }
+
+func TestUsageSurvivesRestart(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "agent-usage.json")
+	t0 := time.Date(2026, 12, 19, 12, 0, 0, 0, time.UTC)
+	u := usageLog{file: file}
+	u.add(t0, 100, 0)
+	u.add(t0.Add(15*time.Second), 300, 15_000_000) // same bucket: not saved yet
+	u.add(t0.Add(5*time.Minute), 200, 16_000_000)  // a new bucket saves both
+	restarted := usageLog{file: file}
+	restarted.load()
+	if len(restarted.buckets) != 2 || restarted.buckets[0].Mem != 300 || !restarted.buckets[1].At.Equal(t0.Add(5*time.Minute)) {
+		t.Fatalf("after restart: %+v", restarted.buckets)
+	}
+}
