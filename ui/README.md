@@ -26,17 +26,20 @@ One bottom tab bar. Each page needs the caller's tailnet identity, like
 | `/apps` | **Apps**: each stack, its hostname, whether it wakes compute, and its state. |
 | `/apps/{name}` | One stack: Open, state, pending Jobs, last request, services, and its settings (read-only: they live in its `x-route` block in deploys). |
 | `/activity` | Today and yesterday as bars with the day's wakes and suspends, then the log: who woke compute and how fast, why it slept, Jobs finished. The coding agent's commands, edits and fetches show only under `?filter=agent`; its sessions and the connections its firewall blocked show in All too. `?filter=compute`, `jobs` or `agent`; `?yesterday=1` shows yesterday's log. |
-| `/agent` | **Agent**: the coding agent on hub (deploys' `hub/agent`): its state and Remote Control's, Open in Claude, Stop and Start, its last 5 actions, memory against its cap, the sandbox firewall and what the sandbox allows. When it needs a one-time step at a terminal (sign-in, folder trust, enabling Remote Control), the command to run. |
+| `/agent` | **Agent**: the coding agent on hub (deploys' `hub/agent`): its state and Remote Control's, Open in Claude, Stop and Start, its last 5 actions, memory against its cap, its last 24 h of peak memory and CPU, the sandbox firewall and what the sandbox allows. When it needs a one-time step at a terminal (sign-in, folder trust, enabling Remote Control), the command to run. |
 | `/system` | hub (its memory split by its Stacks, the hub program and the system, then a row each for the hub program and hub's Stacks, with Home Assistant's link) and compute (state, last wake, hardware, disk; kept from its last awake moment while it sleeps); a gear opens `/settings`, the auto-wake and auto-suspend switches. |
 
 ## How it works
 
-- [`ui.go`](ui.go) turns the hub program's status (the same
-  [`status.Status`](../internal/status/status.go) that `GET /status` serves,
-  read in-process) into a model per page; [`templates/pages.html`](templates/pages.html)
-  renders it. Awake periods, the lit pins and how each event reads are in
-  [`marks.go`](marks.go), with the chip, squares and icons. Times are in
-  hub's time zone. Tests: `go test ./ui`.
+- [`ui.go`](ui.go) serves the pages and turns the hub program's status (the
+  same [`status.Status`](../internal/status/status.go) that `GET /status`
+  serves, read in-process) into a model per page;
+  [`templates/pages.html`](templates/pages.html) renders it. Each page builds
+  its part in its own file ([`home.go`](home.go), [`apps.go`](apps.go),
+  [`activity.go`](activity.go), [`agent.go`](agent.go),
+  [`system.go`](system.go)); the marks (chip, squares, icons, glyphs) are in
+  [`svg.go`](svg.go), and how sizes, durations and times print in
+  [`format.go`](format.go). Times are in hub's time zone. Tests: `go test ./ui`.
 - [`static/ui.js`](static/ui.js) refetches the page every 12 s (every 2 s for
   90 s after Wake or Suspend) with `X-Partial: 1`, which returns only
   `#app`'s contents, and swaps them in when they changed. It pauses while
