@@ -52,6 +52,13 @@ type Agent struct {
 	// Actions is what it did and what its firewall blocked in the last
 	// actionsKept, oldest first, at most maxActions (actions.go).
 	Actions []Action `json:"actions,omitempty"`
+	// OOMKills: processes the kernel killed for going over MemLimit since the
+	// container started. Usage: peak memory and CPU per 5 min, last 24 h.
+	OOMKills uint64  `json:"oom_kills,omitempty"`
+	CPULimit float64 `json:"cpu_limit,omitempty"` // cores; 0 for none
+	Usage    []Usage `json:"usage,omitempty"`
+
+	cpuUsec uint64 // the cgroup's CPU counter, for Run's usage log
 }
 
 type logger interface {
@@ -71,6 +78,7 @@ type Watch struct {
 	home     string // the agent's home volume on hub, once found
 	agent    *Agent
 	projects []Project
+	usage    usageLog // written by Run only
 	kick     chan struct{}
 }
 
@@ -102,6 +110,12 @@ func (w *Watch) Projects() []Project {
 func (w *Watch) Run(ctx context.Context, every time.Duration) {
 	for {
 		ag, ps := w.read(ctx), w.readProjects(ctx)
+		if ag.State == "running" {
+			w.usage.add(time.Now(), ag.MemUsed, ag.cpuUsec)
+		} else {
+			w.usage.stop()
+		}
+		ag.Usage = append([]Usage(nil), w.usage.buckets...)
 		w.mu.Lock()
 		w.agent, w.projects = ag, ps
 		w.mu.Unlock()
@@ -156,6 +170,7 @@ func (w *Watch) read(ctx context.Context) *Agent {
 	dir := w.scope(id)
 	st.MemUsed = readUint(dir + "memory.current")
 	st.MemLimit = readUint(dir + "memory.max") // "max" (no cap) reads as 0
+	st.OOMKills, st.cpuUsec, st.CPULimit = oomKills(dir), cpuUsec(dir), cpuLimit(dir)
 	logs, _ := w.run(ctx, "docker", "logs", "--tail", "40", AgentContainer)
 	st.Remote, st.SessionURL = remote(string(logs))
 	return st

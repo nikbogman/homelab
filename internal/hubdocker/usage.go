@@ -1,0 +1,92 @@
+package hubdocker
+
+import (
+	"os"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// Usage is the agent's peak memory and CPU in one bucket of the last day, for
+// /agent's history: enough to tell whether a build fits under its cap.
+type Usage struct {
+	At  time.Time `json:"at"`  // the bucket's start
+	Mem uint64    `json:"mem"` // peak bytes
+	CPU float64   `json:"cpu"` // peak cores used, over one read interval
+}
+
+const (
+	usageBucket = 5 * time.Minute
+	usageKept   = 24 * time.Hour
+)
+
+// ponytail: kept in memory, so a hub restart (a self-update) starts the day
+// over; write it to /var/lib/hub if the gap matters.
+type usageLog struct {
+	buckets []Usage
+	cpuUsec uint64 // the cgroup's CPU counter at the last read
+	cpuAt   time.Time
+}
+
+// add records one read: mem in bytes and the cgroup's cumulative CPU time.
+// The first read after a (re)start only sets the CPU baseline.
+func (u *usageLog) add(now time.Time, mem, cpuUsec uint64) {
+	cores := 0.0
+	if !u.cpuAt.IsZero() && cpuUsec >= u.cpuUsec && now.After(u.cpuAt) {
+		cores = float64(cpuUsec-u.cpuUsec) / float64(now.Sub(u.cpuAt).Microseconds())
+	}
+	u.cpuUsec, u.cpuAt = cpuUsec, now
+	at := now.Truncate(usageBucket)
+	if n := len(u.buckets); n > 0 && u.buckets[n-1].At.Equal(at) {
+		b := &u.buckets[n-1]
+		b.Mem, b.CPU = max(b.Mem, mem), max(b.CPU, cores)
+	} else {
+		u.buckets = append(u.buckets, Usage{At: at, Mem: mem, CPU: cores})
+	}
+	i := 0
+	for i < len(u.buckets) && now.Sub(u.buckets[i].At) > usageKept {
+		i++
+	}
+	u.buckets = u.buckets[i:]
+}
+
+// stop forgets the CPU baseline: a new container starts its counter at zero.
+func (u *usageLog) stop() { u.cpuAt = time.Time{} }
+
+// cpuUsec reads usage_usec from a cgroup's cpu.stat.
+func cpuUsec(dir string) uint64 {
+	b, _ := os.ReadFile(dir + "cpu.stat")
+	for line := range strings.Lines(string(b)) {
+		if v, ok := strings.CutPrefix(line, "usage_usec "); ok {
+			n, _ := strconv.ParseUint(strings.TrimSpace(v), 10, 64)
+			return n
+		}
+	}
+	return 0
+}
+
+// oomKills reads oom_kill from a cgroup's memory.events: processes the kernel
+// killed for going over the cap since the container started.
+func oomKills(dir string) uint64 {
+	b, _ := os.ReadFile(dir + "memory.events")
+	for line := range strings.Lines(string(b)) {
+		if v, ok := strings.CutPrefix(line, "oom_kill "); ok {
+			n, _ := strconv.ParseUint(strings.TrimSpace(v), 10, 64)
+			return n
+		}
+	}
+	return 0
+}
+
+// cpuLimit reads a cgroup's cpu.max ("200000 100000": 2 cores) in cores; 0
+// for no cap.
+func cpuLimit(dir string) float64 {
+	b, _ := os.ReadFile(dir + "cpu.max")
+	quota, period, _ := strings.Cut(strings.TrimSpace(string(b)), " ")
+	q, err1 := strconv.ParseFloat(quota, 64) // "max" fails: no cap
+	p, err2 := strconv.ParseFloat(period, 64)
+	if err1 != nil || err2 != nil || p == 0 {
+		return 0
+	}
+	return q / p
+}

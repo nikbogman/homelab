@@ -161,8 +161,9 @@ func TestAgentPage(t *testing.T) {
 		st   hubdocker.Agent
 		want []string
 	}{
-		{hubdocker.Agent{State: "running", StartedAt: started, MemUsed: 410 << 20, MemLimit: 640 << 20, Firewall: true, Remote: "connected", SessionURL: "https://claude.ai/code/session_1"},
-			[]string{"running", "Open in Claude", "https://claude.ai/code/session_1", `<span class="hi">410</span> / 640 MB cap`, "session 42 min · Remote Control", `href="/agent"`, "idle"}},
+		{hubdocker.Agent{State: "running", StartedAt: started, MemUsed: 410 << 20, MemLimit: 640 << 20, Firewall: true, Remote: "connected", SessionURL: "https://claude.ai/code/session_1",
+			CPULimit: 2, OOMKills: 1, Usage: []hubdocker.Usage{{At: started, Mem: 200 << 20, CPU: 0.4}, {At: started.Add(5 * time.Minute), Mem: 530 << 20, CPU: 1.9}}},
+			[]string{"peak <span class=\"hi\">530</span> MB at " + clock(started.Add(5*time.Minute)), "peak <span class=\"hi\">1.9</span> of 2 cores", `fill="#C9A400"`, "1 process killed for memory", "running", "Open in Claude", "https://claude.ai/code/session_1", `<span class="hi">410</span> / 640 MB cap`, "session 42 min · Remote Control", `href="/agent"`, "idle"}},
 		{hubdocker.Agent{State: "running", StartedAt: started, Firewall: true, Remote: "signed_out"},
 			[]string{"needs sign-in", "It needs you once", "docker exec -it -w /work agent-agent-1 claude"}},
 		{hubdocker.Agent{State: "stopped", Firewall: true}, []string{"stopped", `data-post="/agent/start" data-busy="Starting…">`}},

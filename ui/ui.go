@@ -178,6 +178,16 @@ type agentView struct {
 	Mark               template.HTML
 	Rows               []actionRow // the last few, newest first
 	MemNote            string
+	Usage              *usageView // nil until the first reads
+}
+
+// usageView is the agent's last day of memory and CPU on /agent.
+type usageView struct {
+	Mem, CPU        template.HTML // charts
+	PeakMem, PeakAt string        // MB, clock
+	PeakCPU, CPUCap string        // cores
+	Since           string        // clock of the oldest bucket
+	OOMKills        uint64
 }
 
 func buildAgent(st *hubdocker.Agent, now time.Time) agentView {
@@ -229,6 +239,7 @@ func buildAgent(st *hubdocker.Agent, now time.Time) agentView {
 	if a.Mem != nil {
 		a.MemNote = "Docker kills it at " + a.Mem.Total + " MB, so Home Assistant keeps its memory."
 	}
+	a.Usage = buildUsage(st, now)
 	a.CanStop = st.State != "stopped"
 	a.CanStart = st.State == "stopped" && st.Firewall
 	return a

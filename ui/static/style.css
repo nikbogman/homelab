@@ -1135,3 +1135,14 @@ section.block h2 {
     gap: 14px;
   }
 }
+.usage {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.usage-chart {
+  display: block;
+  background: var(--ground);
+  border: 1px solid var(--line);
+  margin-bottom: 8px;
+}

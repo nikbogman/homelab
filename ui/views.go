@@ -6,6 +6,7 @@ import (
 	"math"
 	"net/url"
 	"regexp"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -428,4 +429,52 @@ func actionRows(st *hubdocker.Agent, n int) []actionRow {
 		out = append(out, r)
 	}
 	return out
+}
+
+// buildUsage charts the agent's peak memory and CPU per 5 min over the last
+// day against its caps, so a build that nears the cap shows before it fails.
+func buildUsage(st *hubdocker.Agent, now time.Time) *usageView {
+	if len(st.Usage) == 0 || st.MemLimit == 0 {
+		return nil
+	}
+	cpuCap := st.CPULimit
+	if cpuCap == 0 {
+		cpuCap = float64(runtime.NumCPU())
+	}
+	u := &usageView{Since: clock(st.Usage[0].At), CPUCap: strconv.FormatFloat(cpuCap, 'f', -1, 64), OOMKills: st.OOMKills}
+	var peak hubdocker.Usage
+	var peakCPU float64
+	mem, cpu := make([]float64, len(st.Usage)), make([]float64, len(st.Usage))
+	for i, b := range st.Usage {
+		if b.Mem >= peak.Mem {
+			peak = b
+		}
+		peakCPU = max(peakCPU, b.CPU)
+		mem[i], cpu[i] = float64(b.Mem)/float64(st.MemLimit), b.CPU/cpuCap
+	}
+	u.PeakMem, u.PeakAt, u.PeakCPU = strconv.Itoa(int(peak.Mem>>20)), clock(peak.At), strconv.FormatFloat(peakCPU, 'f', 1, 64)
+	u.Mem = usageChart("memory, peak "+u.PeakMem+" MB", st.Usage, mem, now)
+	u.CPU = usageChart("CPU, peak "+u.PeakCPU+" cores", st.Usage, cpu, now)
+	return u
+}
+
+// usageChart draws one bar per 5-min bucket of the last 24 h, each its share
+// of the cap (the top edge, dashed); amber from 80 %.
+func usageChart(label string, us []hubdocker.Usage, share []float64, now time.Time) template.HTML {
+	const w, h, slots = 288.0, 48.0, 288
+	var b strings.Builder
+	fmt.Fprintf(&b, `<svg class="usage-chart" role="img" aria-label="%s" viewBox="0 0 %g %g" preserveAspectRatio="none" width="100%%" height="48">`, template.HTMLEscapeString(label), w, h)
+	fmt.Fprintf(&b, `<path d="M0 0.5H%g" stroke="%s" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>`, w, cLine)
+	start := now.Add(-24 * time.Hour)
+	for i, u := range us {
+		x := u.At.Sub(start).Minutes() / 5 * (w / slots)
+		bh := max(1, min(1, share[i])*(h-1))
+		color := cOn
+		if share[i] >= 0.8 {
+			color = cIdle
+		}
+		fmt.Fprintf(&b, `<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="%s"/>`, x, h-bh, w/slots, bh, color)
+	}
+	b.WriteString(`</svg>`)
+	return template.HTML(b.String())
 }

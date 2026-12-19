@@ -113,6 +113,16 @@
   </div>{{end}}
   {{with .MemNote}}<p class="meta small">{{.}}</p>{{end}}
 </section>
+{{with .Usage}}<section class="block">
+  <h2>Last 24 h</h2>
+  <div class="usage">
+    <div class="mem-head"><span>Memory</span><span class="mono meta">peak <span class="hi">{{.PeakMem}}</span> MB at {{.PeakAt}}</span></div>
+    {{.Mem}}
+    <div class="mem-head"><span>CPU</span><span class="mono meta">peak <span class="hi">{{.PeakCPU}}</span> of {{.CPUCap}} cores</span></div>
+    {{.CPU}}
+  </div>
+  <p class="meta small">Peaks per 5 min since {{.Since}}; the dashed line is the cap.{{if .OOMKills}} <span class="bad">{{.OOMKills}} process{{if gt .OOMKills 1}}es{{end}} killed for memory since it started.</span>{{else}} Nothing killed for memory since it started.{{end}}</p>
+</section>{{end}}
 <section class="block">
   <h2>Last 5 actions</h2>
   {{if .Rows}}<ol class="actions-log">{{range .Rows}}
