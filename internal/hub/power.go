@@ -2,21 +2,13 @@ package hub
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
 	"net/http"
-	"os"
-	"strconv"
 	"sync"
 	"sync/atomic"
 	"time"
-
-	"github.com/nikbogman/homelab/internal/httpresponse"
-	"github.com/nikbogman/homelab/internal/status"
-	"github.com/nikbogman/homelab/internal/sysinfo"
-	"github.com/nikbogman/homelab/internal/tailnet"
 )
 
 type Sender interface {
@@ -78,35 +70,6 @@ type Power struct {
 	suspendBy     string // the login that pressed Suspend, for reason "button"
 }
 
-// eventsKept is how far back GET /status reports wakes and suspends: the UI
-// shows today, in the browser's time zone, so a day either side of hub's.
-const eventsKept = 48 * time.Hour
-
-// jobsCoalesce folds Jobs finishing close together into one event, so a
-// batch of thumbnails reads as one line, not a hundred.
-const jobsCoalesce = 10 * time.Minute
-
-const computeRefresh = 10 * time.Minute
-
-// hostState is what hub knows about compute, saved with the switches so
-// that restarts keep today's history.
-type hostState struct {
-	Awake           *bool          `json:"awake,omitempty"` // nil until the first probe
-	Since           time.Time      `json:"since,omitempty"`
-	WokenBy         string         `json:"woken_by,omitempty"`
-	LastWakeSeconds float64        `json:"last_wake_seconds,omitempty"`
-	Events          []status.Event `json:"events,omitempty"`
-	Compute         *sysinfo.Info  `json:"compute,omitempty"`
-	ComputeAt       time.Time      `json:"compute_at,omitempty"`
-}
-
-type savedState struct {
-	AutoWoken   bool      `json:"auto_woken"`
-	AutoWake    bool      `json:"wake"`
-	AutoSuspend bool      `json:"suspend"`
-	Host        hostState `json:"host"`
-}
-
 type pendingWake struct {
 	by string
 	at time.Time
@@ -136,41 +99,10 @@ func NewPower(c PowerConfig) (*Power, error) {
 	p.idleAt.Store(time.Now().UnixNano())
 	p.autoWake.Store(true)
 	p.autoSuspend.Store(true)
-	if c.StateFile == "" {
-		return p, nil
-	}
-	data, err := os.ReadFile(c.StateFile)
-	if errors.Is(err, os.ErrNotExist) {
-		return p, nil
-	}
-	if err != nil {
+	if err := p.load(); err != nil {
 		return nil, err
 	}
-	st := savedState{AutoWake: true, AutoSuspend: true}
-	if err := json.Unmarshal(data, &st); err != nil {
-		return nil, fmt.Errorf("%s: %w", c.StateFile, err)
-	}
-	p.autoWoken.Store(st.AutoWoken)
-	p.autoWake.Store(st.AutoWake)
-	p.autoSuspend.Store(st.AutoSuspend)
-	p.host = st.Host
 	return p, nil
-}
-
-func (p *Power) save() {
-	if p.cfg.StateFile == "" {
-		return
-	}
-	p.saveMu.Lock()
-	defer p.saveMu.Unlock()
-	p.statusMu.Lock()
-	host := p.host
-	p.statusMu.Unlock()
-	data, _ := json.Marshal(savedState{AutoWoken: p.autoWoken.Load(), AutoWake: p.autoWake.Load(), AutoSuspend: p.autoSuspend.Load(), Host: host})
-	tmp := p.cfg.StateFile + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o644); err == nil {
-		os.Rename(tmp, p.cfg.StateFile)
-	}
 }
 
 // Run probes compute and suspends it once idle, until ctx ends.
@@ -413,211 +345,4 @@ func (p *Power) setSuspend(reason, by string) {
 	p.statusMu.Lock()
 	p.suspendReason, p.suspendBy = reason, by
 	p.statusMu.Unlock()
-}
-
-// runProbe keeps hostState current by dialing the probe address every
-// probeEvery, or every pollEvery while a wake is pending. ponytail: "awake"
-// means that stack answers; a host up with the stack down reads as asleep.
-func (p *Power) runProbe(ctx context.Context) {
-	for {
-		up := p.up(ctx, p.cfg.Probe)
-		p.observe(up, time.Now())
-		if up {
-			go p.refreshCompute(ctx)
-		}
-		wait := p.probeEvery
-		p.statusMu.Lock()
-		if !p.pending.at.IsZero() && time.Since(p.pending.at) < p.wakeTimeout {
-			wait = p.pollEvery
-		}
-		p.statusMu.Unlock()
-		select {
-		case <-ctx.Done():
-			return
-		case <-p.kick:
-		case <-time.After(wait):
-		}
-	}
-}
-
-func (p *Power) observe(up bool, now time.Time) {
-	p.statusMu.Lock()
-	h := &p.host
-	if h.Awake != nil && *h.Awake == up {
-		p.statusMu.Unlock()
-		return
-	}
-	first := h.Awake == nil
-	h.Awake = &up
-	h.Since = now
-	if first {
-		// No saved state: when it changed is unknown, so no event.
-		p.statusMu.Unlock()
-		p.save()
-		return
-	}
-	if up {
-		ev := status.Event{At: now, Type: "woke"}
-		h.WokenBy = ""
-		if w := p.pending; !w.at.IsZero() && now.Sub(w.at) < p.wakeTimeout {
-			h.WokenBy = w.by
-			h.LastWakeSeconds = now.Sub(w.at).Round(100 * time.Millisecond).Seconds()
-			ev.By, ev.Seconds = h.WokenBy, h.LastWakeSeconds
-		}
-		h.Events = append(h.Events, ev)
-	} else {
-		h.Events = append(h.Events, status.Event{At: now, Type: "suspended", Reason: p.suspendReason, By: p.suspendBy})
-		h.WokenBy = ""
-		p.suspendReason, p.suspendBy = "", ""
-	}
-	p.pending = pendingWake{}
-	p.trimEvents(now)
-	p.statusMu.Unlock()
-	p.save()
-}
-
-// trimEvents drops events older than eventsKept. Caller holds statusMu.
-func (p *Power) trimEvents(now time.Time) {
-	h := &p.host
-	for len(h.Events) > 0 && now.Sub(h.Events[0].At) > eventsKept {
-		h.Events = h.Events[1:]
-	}
-}
-
-// refreshCompute keeps compute's GET /health in hostState, so the UI can show
-// compute's hardware and disk while it sleeps.
-func (p *Power) refreshCompute(ctx context.Context) {
-	p.statusMu.Lock()
-	fresh := time.Since(p.host.ComputeAt) < computeRefresh
-	p.statusMu.Unlock()
-	if fresh {
-		return
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, p.cfg.ComputeURL+"/health", nil)
-	if err != nil {
-		return
-	}
-	resp, err := p.cfg.Client.Do(req)
-	if err != nil {
-		return
-	}
-	defer resp.Body.Close()
-	var info sysinfo.Info
-	if resp.StatusCode != http.StatusOK || json.NewDecoder(resp.Body).Decode(&info) != nil {
-		return
-	}
-	p.statusMu.Lock()
-	p.host.Compute, p.host.ComputeAt = &info, time.Now()
-	p.statusMu.Unlock()
-	p.save()
-}
-
-// JobsPending records homelab-jobs' latest counts. A Stack's count going down
-// is Jobs finishing (done or dead), logged as a "jobs" event.
-func (p *Power) JobsPending(counts map[string]int) {
-	now := time.Now()
-	p.statusMu.Lock()
-	changed := false
-	for stack, before := range p.jobsPending {
-		if done := before - counts[stack]; done > 0 {
-			p.jobsDone(stack, done, now)
-			changed = true
-		}
-	}
-	p.jobsPending = counts
-	p.trimEvents(now)
-	p.statusMu.Unlock()
-	if changed {
-		p.save()
-	}
-}
-
-// jobsDone adds n to stack's latest "jobs" event if it's recent, else starts
-// one. Caller holds statusMu.
-func (p *Power) jobsDone(stack string, n int, now time.Time) {
-	evs := p.host.Events
-	for i := len(evs) - 1; i >= 0 && now.Sub(evs[i].At) < jobsCoalesce; i-- {
-		if evs[i].Type == "jobs" && evs[i].Stack == stack {
-			// Moved to the end, at now, so events stay in time order.
-			n += evs[i].Count
-			evs = append(evs[:i], evs[i+1:]...)
-			break
-		}
-	}
-	p.host.Events = append(evs, status.Event{At: now, Type: "jobs", Stack: stack, Count: n})
-}
-
-// Snapshot is Power's part of GET /status: compute's state and history,
-// the switches, and pending Jobs.
-func (p *Power) Snapshot() status.Status {
-	p.statusMu.Lock()
-	h := p.host
-	st := status.Status{
-		Awake: h.Awake, Since: h.Since, WokenBy: h.WokenBy, LastWakeSeconds: h.LastWakeSeconds,
-		Events:      append([]status.Event{}, h.Events...),
-		Compute:     h.Compute,
-		ComputeAt:   h.ComputeAt,
-		WakePending: !p.pending.at.IsZero() && time.Since(p.pending.at) < p.wakeTimeout,
-		AutoWake:    p.autoWake.Load(),
-		AutoSuspend: p.autoSuspend.Load(),
-		JobsPending: map[string]int{},
-	}
-	for k, v := range p.jobsPending {
-		st.JobsPending[k] = v
-	}
-	p.statusMu.Unlock()
-	if st.Awake != nil && *st.Awake && p.autoWoken.Load() && st.AutoSuspend {
-		t := time.Unix(0, p.idleAt.Load())
-		st.SleepsAt = &t
-		st.IdleWindowSeconds = time.Duration(p.idleWindow.Load()).Seconds()
-	}
-	return st
-}
-
-// ---- HTTP adapters, mounted by Site ----
-
-// WakeHandler serves POST /wake, the UI's Wake.
-func (p *Power) WakeHandler() http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if err := p.Wake(tailnet.GetCallerIdentity(r)); err != nil {
-			httpresponse.WriteJSON(w, http.StatusInternalServerError, map[string]string{"wake": "failed"})
-			return
-		}
-		httpresponse.WriteJSON(w, http.StatusOK, map[string]string{"wake": "succeeded"})
-	})
-}
-
-// SuspendHandler serves POST /suspend for the UI's Suspend button. compute
-// sees hub as the caller, so hub logs who pressed it.
-func (p *Power) SuspendHandler() http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if err := p.Suspend(r.Context(), tailnet.GetCallerIdentity(r)); err != nil {
-			httpresponse.WriteJSON(w, http.StatusBadGateway, map[string]string{"suspend": "failed"})
-			return
-		}
-		httpresponse.WriteJSON(w, http.StatusOK, map[string]string{"suspend": "succeeded"})
-	})
-}
-
-// SettingsHandler serves POST /settings: form fields wake and suspend
-// (true|false; either may be left out) set the switches. It answers with both.
-func (p *Power) SettingsHandler() http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		var set [2]*bool // wake, suspend
-		for i, name := range []string{"wake", "suspend"} {
-			v := req.FormValue(name)
-			if v == "" {
-				continue
-			}
-			on, err := strconv.ParseBool(v)
-			if err != nil {
-				http.Error(w, name+" must be true or false", http.StatusBadRequest)
-				return
-			}
-			set[i] = &on
-		}
-		p.SetSwitches(tailnet.GetCallerIdentity(req), set[0], set[1])
-		wake, suspend := p.Switches()
-		httpresponse.WriteJSON(w, http.StatusOK, map[string]bool{"wake": wake, "suspend": suspend})
-	})
 }
