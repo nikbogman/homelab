@@ -70,7 +70,7 @@ or starts one left down. Events: `stack_deployed`, `stack_removed`,
 
 compute decides from the repo alone and never reads Docker's state. The clone,
 the deploy key and the age key come from `task stacks`; see
-[`DEPLOY.md`](../../DEPLOY.md).
+[Setup](../../docs/setup.md).
 
 ## Updates
 
@@ -103,4 +103,4 @@ machine; `task compute-program` passes them to the unit. Bold variables are requ
 binary, a systemd unit and its rollback unit, and runs `tailscale serve` for
 `$COMPUTE_PORT`. It's
 a systemd unit rather than a container so it stays controllable while Docker
-itself redeploys. See [`DEPLOY.md`](../../DEPLOY.md).
+itself redeploys. See [Setup](../../docs/setup.md).

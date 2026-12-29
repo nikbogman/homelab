@@ -134,4 +134,4 @@ Go toolchain). It doesn't use hub's tailscaled: at startup hub brings up its
 own tsnet node (`$HUB_HOSTNAME`) and one per hostname route, all under
 `$HUB_TSNET_DIR`. Funnel must be enabled in the tailnet policy for public
 routes. See
-[`DEPLOY.md`](../../DEPLOY.md).
+[Setup](../../docs/setup.md).

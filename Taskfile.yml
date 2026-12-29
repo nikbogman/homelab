@@ -1,7 +1,7 @@
 # Converges hub (`task hub`: hostname, packages, Docker, zram) and compute (Docker, HDD spindown, network, stack firewall) over plain ssh,
 # sets both up for their stack sync (`task stacks`), and deploys the two programs, hub and compute (`task hub-program`, `task compute-program`).
 # Every run re-ships both binaries and restarts both services -- no diffing.
-# See DEPLOY.md.
+# See docs/setup.md.
 version: '3'
 
 dotenv: ['.env']

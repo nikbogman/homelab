@@ -13,4 +13,4 @@ Config for hub's base system, shipped by `task hub` ([`setup.sh`](setup.sh) runs
 
 hub's tailscaled is the `hub` node, which its stacks use for `tailscale serve`. The hub program doesn't use it: its tsnet nodes (`homelab`, one per hostname route) are separate devices, and `task hub-program` deploys it.
 
-Not here: the hub program (`task hub-program`, from a release tag), its stack sync setup (`task stacks`), and the stacks hub runs, which live in the [deploys](https://github.com/nikbogman/deploys) repo's `hub/` folder. See [DEPLOY.md](../../DEPLOY.md) and [DESIGN.md](../../DESIGN.md#design-decisions).
+Not here: the hub program (`task hub-program`, from a release tag), its stack sync setup (`task stacks`), and the stacks hub runs, which live in the [deploys](https://github.com/nikbogman/deploys) repo's `hub/` folder. See [Setup](../../docs/setup.md) and [DESIGN.md](../../DESIGN.md#design-decisions).
