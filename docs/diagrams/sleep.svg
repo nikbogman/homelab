@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 376" width="840" height="376" role="img" aria-labelledby="t" font-family="'Segoe UI', system-ui, sans-serif">
+<title id="t">Opening an app on a phone makes the always-on hub wake the sleeping server, hold the request for about 7 seconds, pass it on, and put the server back to sleep when it is idle.</title>
+<rect width="840" height="376" rx="16" fill="#0A0A0A"/>
+<g transform="translate(32 46)" fill="none" stroke="#A6A9AF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="14" height="24" rx="3"/><path d="M12 21.5h4"/></g><text x="76" y="57" font-size="17" font-weight="600" fill="#F2F2F0">Phone</text><text x="76" y="76" font-size="14" fill="#A6A9AF">or laptop</text>
+<g transform="translate(32 174)" fill="none" stroke="#A6A9AF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="9" width="24" height="11" rx="2.5"/><path d="M7 14.5h.01M12 14.5h9"/></g><text x="76" y="185" font-size="17" font-weight="600" fill="#F2F2F0">hub</text><text x="76" y="204" font-size="14" fill="#A6A9AF">always on</text>
+<g transform="translate(32 302)" fill="none" stroke="#A6A9AF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="20" height="11" rx="2.5"/><rect x="4" y="15" width="20" height="11" rx="2.5"/><path d="M9 7.5h.01M9 20.5h.01M14 7.5h5M14 20.5h5"/></g><text x="76" y="313" font-size="17" font-weight="600" fill="#F2F2F0">compute</text><text x="76" y="332" font-size="14" fill="#A6A9AF">the server</text>
+<rect x="272" y="32" width="144" height="56" rx="10" fill="#22252A" stroke="#3A3E45" stroke-width="1.5"/><text x="344" y="65" text-anchor="middle" font-size="16" font-weight="400" fill="#F2F2F0">Loading</text>
+<rect x="424" y="32" width="168" height="56" rx="10" fill="#22252A" stroke="#3A3E45" stroke-width="1.5"/><text x="508" y="65" text-anchor="middle" font-size="16" font-weight="400" fill="#F2F2F0">Using the app</text>
+<rect x="192" y="160" width="616" height="56" rx="10" fill="#22252A" stroke="#3A3E45" stroke-width="1.5"/>
+<text x="344" y="193" text-anchor="middle" font-size="16" font-weight="400" fill="#F2F2F0">Holds the request</text>
+<rect x="192" y="288" width="72" height="56" rx="10" fill="none" stroke="#3A3E45" stroke-width="1.5" stroke-dasharray="4 4"/><text x="228" y="321" text-anchor="middle" font-size="16" font-weight="400" fill="#A6A9AF">Asleep</text>
+<rect x="272" y="288" width="144" height="56" rx="10" fill="none" stroke="#3A3E45" stroke-width="1.5" stroke-dasharray="4 4"/><text x="344" y="321" text-anchor="middle" font-size="16" font-weight="400" fill="#A6A9AF">Wakes in ~7 s</text>
+<rect x="424" y="288" width="216" height="56" rx="10" fill="#39E75F" stroke="#39E75F" stroke-width="1.5"/><text x="532" y="321" text-anchor="middle" font-size="16" font-weight="600" fill="#0B0C0E">Awake</text>
+<rect x="648" y="288" width="160" height="56" rx="10" fill="none" stroke="#3A3E45" stroke-width="1.5" stroke-dasharray="4 4"/><text x="728" y="321" text-anchor="middle" font-size="16" font-weight="400" fill="#A6A9AF">Asleep</text>
+<path d="M296 88V151" stroke="#8B8F97" stroke-width="2"/><path d="M296 160l-6 -10h12z" fill="#8B8F97"/>
+<path d="M296 216V279" stroke="#8B8F97" stroke-width="2"/><path d="M296 288l-6 -10h12z" fill="#8B8F97"/>
+<path d="M448 216V279" stroke="#8B8F97" stroke-width="2"/><path d="M448 288l-6 -10h12z" fill="#8B8F97"/>
+<path d="M448 160V97" stroke="#8B8F97" stroke-width="2"/><path d="M448 88l-6 10h12z" fill="#8B8F97"/>
+<path d="M672 216V279" stroke="#8B8F97" stroke-width="2"/><path d="M672 288l-6 -10h12z" fill="#8B8F97"/>
+<circle cx="296" cy="122" r="11" fill="#0A0A0A" stroke="#8B8F97" stroke-width="1.5"/><text x="296" y="127" text-anchor="middle" font-size="14" font-weight="600" fill="#F2F2F0">1</text><text x="316" y="127" font-size="15" fill="#F2F2F0">Open app</text>
+<circle cx="296" cy="250" r="11" fill="#0A0A0A" stroke="#8B8F97" stroke-width="1.5"/><text x="296" y="255" text-anchor="middle" font-size="14" font-weight="600" fill="#F2F2F0">2</text><text x="316" y="255" font-size="15" fill="#F2F2F0">Wake</text>
+<circle cx="448" cy="250" r="11" fill="#0A0A0A" stroke="#8B8F97" stroke-width="1.5"/><text x="448" y="255" text-anchor="middle" font-size="14" font-weight="600" fill="#F2F2F0">3</text><text x="468" y="255" font-size="15" fill="#F2F2F0">Pass request on</text>
+<circle cx="448" cy="122" r="11" fill="#0A0A0A" stroke="#8B8F97" stroke-width="1.5"/><text x="448" y="127" text-anchor="middle" font-size="14" font-weight="600" fill="#F2F2F0">4</text><text x="468" y="127" font-size="15" fill="#F2F2F0">App opens</text>
+<circle cx="672" cy="250" r="11" fill="#0A0A0A" stroke="#8B8F97" stroke-width="1.5"/><text x="672" y="255" text-anchor="middle" font-size="14" font-weight="600" fill="#F2F2F0">5</text><text x="692" y="255" font-size="15" fill="#F2F2F0">Sleep when idle</text>
+</svg>

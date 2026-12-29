@@ -1,8 +1,8 @@
 # Architecture
 
-homelab is two machines on one home network, each running a Go program named after it. The hub program decides when compute is awake, and compute does the heavy work.
+Two machines share one home network, each running a Go program named after it. The hub program decides when compute is awake, and compute does the heavy work.
 
-![A phone or laptop sends a request to the hub program, which wakes compute and passes the request to its apps. Hub also runs Home Assistant and a coding agent, serves the control page, and watches a job queue on Cloudflare. Both machines pull their apps from GitHub and send events to Grafana Cloud.](architecture.svg)
+![The full homelab. Hub runs one program that serves the control page, watches for jobs, wakes compute, passes requests on, suspends compute and deploys apps, next to Home Assistant and a coding agent. Compute runs Immich, its databases, job stacks and the compute program. Cloudflare holds the jobs, and both machines use GitHub and Grafana Cloud.](diagrams/architecture.svg)
 
 | Machine | Hardware | Runs |
 |---|---|---|
@@ -20,6 +20,8 @@ The hub program wakes compute, passes requests to it and serves the control page
 3. **Suspend.** Each app has its own idle time. When all of them have been quiet long enough, the hub program suspends compute, but only if it did the waking.
 4. **Watch.** It checks compute every 15 seconds and keeps two days of history for the control page.
 
+![Opening an app on a phone makes the always-on hub wake the sleeping server, hold the request for about 7 seconds, pass it on, and put the server back to sleep when it is idle.](diagrams/sleep.svg)
+
 It also deploys hub's own stacks. The [hub program's README](../cmd/hub/README.md) lists its routes, settings and environment.
 
 ## The compute program
@@ -34,12 +36,16 @@ A stack is one app, written as a plain Docker Compose project in the private `de
 
 A push to its `main` branch deploys the changes. Every few minutes each program pulls the repo, decrypts the secrets and restarts the stacks that changed in its folder. compute does this only while it is awake.
 
+![Two ways to ship. Pushing an app makes each machine pull its own folder, decrypt the secrets and restart what changed. Tagging a version builds a release that each machine installs, going back to the old version if the new one fails to start.](diagrams/deploys.svg)
+
 - **Routes** come from an `x-route` block in the stack's Compose file, so an app's address, port and idle time are set in one place.
 - **Secrets** are in the repo, encrypted with SOPS. Each machine can read only its own.
 
 ## Jobs
 
 A Job is work that an app on Cloudflare needs done at home. Every connection starts from home, so Cloudflare never connects in.
+
+![A cloud app queues a job on Cloudflare. Hub sees it and wakes compute, which collects the job, does the work and sends the result back for the app to read. Every connection from home starts at home.](diagrams/jobs.svg)
 
 1. The app adds a Job to [homelab-jobs](../deployments/homelab-jobs), a Cloudflare Worker, using the [`@homelab/jobs`](../packages/jobs) package.
 2. The hub program sees the Job over a WebSocket, wakes compute and keeps it awake.

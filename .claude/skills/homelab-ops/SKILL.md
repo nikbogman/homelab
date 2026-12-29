@@ -59,12 +59,23 @@ The Worker reads three secrets. `HUB_TOKEN` is a string; `APP_TOKENS` and `STACK
 
 Follow "Job stacks" in the deploys README: the worker process speaks JSON lines, the image uses `ENTRYPOINT ["runner", "--", ...]`, the stack has an `x-jobs` block, and the stack token is added as above. hub only watches stacks listed in the compute program's `/routes`, so compute must run v0.5.0 or later.
 
-## The architecture diagram
+## The diagrams
 
-`docs/architecture.svg` is hand-edited SVG: the request path reads left to right (phone, hub, compute), and the logos are inline Simple Icons paths. Check the result by rendering it before committing:
+Each SVG in `docs/diagrams/` is hand-edited and explains one thing.
+
+| File | Shows | Used in |
+|---|---|---|
+| `wake.svg` | The server asleep, woken and awake | README |
+| `overview.svg` | The main parts | README |
+| `architecture.svg` | Every component | `docs/architecture.md` |
+| `sleep.svg` | One request, until the server sleeps again | `docs/architecture.md` |
+| `jobs.svg` | A Job from Cloudflare and back | `docs/architecture.md` |
+| `deploys.svg` | App changes and releases | `docs/architecture.md` |
+
+GitHub shows them about 830px wide, so keep the viewBox near 860 and text at 14 or more. No project title inside, green only for the main path or an awake server, and no crossing lines or labels on borders. Update the image's alt text with its `<title>`.
+
+Render one before committing, with the window set to its viewBox size, then read the PNG:
 
 ```sh
-"/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" --headless=new --disable-gpu --window-size=1240,1030 --screenshot="$SCRATCH/arch.png" "file:///C:/Users/nikbogman/dev/metal/docs/architecture.svg"
+"/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" --headless=new --disable-gpu --hide-scrollbars --window-size=860,884 --screenshot="$SCRATCH/arch.png" "file:///C:/Users/nikbogman/dev/metal/docs/diagrams/architecture.svg"
 ```
-
-Then read the PNG. Keep edges from crossing each other or labels.

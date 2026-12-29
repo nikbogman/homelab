@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 860 500" width="860" height="500" role="img" aria-labelledby="t" font-family="'Segoe UI', system-ui, sans-serif">
+<title id="t">The server at home sleeps while idle. When a phone opens an app, an always-on TV box wakes the server, and about seven seconds later the photos come back through the box.</title>
+<defs>
+  <g id="hub" stroke="#D5D8D5" stroke-width="2" stroke-linecap="round">
+    <path d="M408 0V-4M488 0V-4"/>
+    <rect x="392" y="-36" width="112" height="32" rx="6" fill="#2B2F2C"/>
+    <path d="M408 -20H440"/>
+    <circle cx="484" cy="-20" r="5" fill="#39E75F" stroke="none"/>
+  </g>
+  <g id="asleep" fill="none" stroke="#6F7771" stroke-width="2" stroke-linecap="round">
+    <path d="M668 0V-4M756 0V-4"/>
+    <rect x="648" y="-68" width="128" height="64" rx="6" fill="#1B1E1C"/>
+    <path d="M664 -52H720M664 -36H720M664 -20H720"/>
+    <circle cx="756" cy="-20" r="5"/>
+    <path d="M788 -60H796L788 -50H796M804 -80H815L804 -67H815"  stroke="#B4BAB5" stroke-linejoin="round"/>
+  </g>
+  <g id="phone"><rect x="204" y="-84" width="48" height="84" rx="8" fill="#0A0A0A" stroke="#D5D8D5" stroke-width="2"/></g>
+</defs>
+<rect width="860" height="500" rx="16" fill="#0A0A0A"/>
+<rect x="348" y="24" width="488" height="452" rx="12" fill="#151716"/>
+<path d="M372 212H812M372 332H812M372 452H812" stroke="#3A403C" stroke-width="2" stroke-linecap="round"/>
+
+<!-- 1 idle -->
+<g transform="translate(0 208)">
+  <use href="#phone" xlink:href="#phone"/><use href="#hub" xlink:href="#hub"/><use href="#asleep" xlink:href="#asleep"/>
+</g>
+<!-- 2 open an app -->
+<g transform="translate(0 328)">
+  <use href="#phone" xlink:href="#phone"/><use href="#hub" xlink:href="#hub"/><use href="#asleep" xlink:href="#asleep"/>
+  <circle cx="228" cy="-42" r="10" fill="none" stroke="#4A504C" stroke-width="3"/>
+  <path d="M228 -52a10 10 0 0 1 10 10" fill="none" stroke="#F1F3F1" stroke-width="3" stroke-linecap="round"/>
+  <path d="M252 -20H380" stroke="#D5D8D5" stroke-width="2"/><path d="M392 -20L378 -28V-12Z" fill="#D5D8D5"/>
+  <path d="M504 -20H636" stroke="#39E75F" stroke-width="3" stroke-dasharray="8 6"/><path d="M648 -20L634 -28V-12Z" fill="#39E75F"/>
+</g>
+<!-- 3 awake -->
+<g transform="translate(0 448)">
+  <use href="#phone" xlink:href="#phone"/><use href="#hub" xlink:href="#hub"/>
+  <rect x="211" y="-74" width="34" height="64" rx="3" fill="#59615C"/>
+  <circle cx="235" cy="-60" r="5" fill="#F1F3F1"/>
+  <path d="M211 -28L223 -44L231 -34L236 -39L245 -28V-13a3 3 0 0 1-3 3H214a3 3 0 0 1-3-3Z" fill="#232725"/>
+  <g stroke="#39E75F" stroke-width="2" stroke-linecap="round"><path d="M668 0V-4M756 0V-4"/><rect x="648" y="-68" width="128" height="64" rx="6" fill="#39E75F"/></g>
+  <path d="M664 -52H720M664 -36H720M664 -20H720" stroke="#0A0A0A" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="756" cy="-20" r="5" fill="#0A0A0A"/>
+  <path d="M648 -20H516M392 -20H264" stroke="#D5D8D5" stroke-width="2"/>
+  <path d="M504 -20L518 -28V-12ZM252 -20L266 -28V-12Z" fill="#D5D8D5"/>
+</g>
+
+<g fill="#F1F3F1" font-size="16" font-weight="600">
+  <text x="228" y="84" text-anchor="middle">Phone</text>
+  <text x="448" y="84" text-anchor="middle">hub</text>
+  <text x="712" y="84" text-anchor="middle">compute</text>
+  <text x="32" y="172">Idle</text>
+  <text x="32" y="292">Open an app</text>
+  <text x="32" y="412">About 7 s later</text>
+</g>
+<g fill="#B4BAB5" font-size="14" text-anchor="middle">
+  <text x="228" y="104">anywhere</text>
+  <text x="448" y="104">TV box, always on</text>
+  <text x="712" y="104">server, sleeps when idle</text>
+  <text x="372" y="52" text-anchor="start">At home</text>
+  <text x="300" y="296">photos?</text>
+  <text x="576" y="296" fill="#39E75F">wake up</text>
+  <text x="576" y="416">photos</text>
+  <text x="300" y="416">photos</text>
+</g>
+</svg>

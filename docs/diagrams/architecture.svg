@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 884" width="860" height="884" role="img" aria-labelledby="t" font-family="'Segoe UI', system-ui, sans-serif">
+<title id="t">The full homelab. Hub runs one program that serves the control page, watches for jobs, wakes compute, passes requests on, suspends compute and deploys apps, next to Home Assistant and a coding agent. Compute runs Immich, its databases, job stacks and the compute program. Cloudflare holds the jobs, and both machines use GitHub and Grafana Cloud.</title>
+<defs>
+<marker id="m" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="14" refX="11" refY="7" orient="auto"><path d="M0 1 11 7 0 13Z" fill="#39E75F"/></marker>
+<marker id="q" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0 0 9 5 0 10Z" fill="#9A9A9A"/></marker>
+</defs>
+<rect x=".5" y=".5" width="859" height="883" rx="16" fill="#0A0A0A" stroke="#2C2C2C"/>
+<rect x="24" y="24" width="200" height="176" rx="10" fill="#1A1A1A" stroke="#404040" stroke-width="1.5"/>
+<text x="124.0" y="109.0" font-size="16" fill="#F2F2F2" text-anchor="middle" font-weight="600">Phone or laptop</text>
+<text x="124.0" y="129.0" font-size="14" fill="#ADADAD" text-anchor="middle">on Tailscale</text>
+<rect x="280" y="24" width="556" height="176" rx="14" fill="#101010" stroke="#2C2C2C" stroke-width="1.5"/>
+<text x="296" y="50" font-size="14" fill="#ADADAD">Cloudflare</text>
+<rect x="464" y="36" width="188" height="52" rx="10" fill="#1A1A1A" stroke="#404040" stroke-width="1.5"/>
+<text x="558.0" y="67.0" font-size="16" fill="#F2F2F2" text-anchor="middle" font-weight="600">Cloud apps</text>
+<rect x="296" y="128" width="524" height="56" rx="10" fill="#1A1A1A" stroke="#404040" stroke-width="1.5"/>
+<text x="558.0" y="153.0" font-size="16" fill="#F2F2F2" text-anchor="middle" font-weight="600">homelab-jobs</text>
+<text x="558.0" y="173.0" font-size="14" fill="#ADADAD" text-anchor="middle">holds jobs and results</text>
+<rect x="24" y="256" width="812" height="472" rx="14" fill="#101010" stroke="#2C2C2C" stroke-width="1.5"/>
+<text x="40" y="280" font-size="14" fill="#ADADAD">Home network</text>
+<rect x="40" y="292" width="320" height="420" rx="12" fill="#151515" stroke="#404040" stroke-width="1.5"/>
+<rect x="480" y="292" width="340" height="420" rx="12" fill="#151515" stroke="#404040" stroke-width="1.5" stroke-dasharray="5 5"/>
+<text x="56" y="320" font-size="17" fill="#F2F2F2" font-weight="600">hub</text>
+<text x="56" y="340" font-size="14" fill="#ADADAD">TV box, always on</text>
+<text x="496" y="320" font-size="17" fill="#F2F2F2" font-weight="600">compute</text>
+<text x="496" y="340" font-size="14" fill="#ADADAD">server, sleeps when idle</text>
+<rect x="56" y="360" width="288" height="264" rx="10" fill="#1A1A1A" stroke="#404040" stroke-width="1.5"/>
+<text x="72" y="386" font-size="16" fill="#F2F2F2" font-weight="600">hub program</text>
+<rect x="72" y="400" width="256" height="28" rx="6" fill="#262626" stroke="#262626" stroke-width="1.5"/>
+<text x="84" y="419" font-size="14" fill="#F2F2F2">Serves the control page</text>
+<rect x="72" y="436" width="256" height="28" rx="6" fill="#262626" stroke="#262626" stroke-width="1.5"/>
+<text x="84" y="455" font-size="14" fill="#F2F2F2">Watches for jobs</text>
+<rect x="72" y="472" width="256" height="28" rx="6" fill="#262626" stroke="#262626" stroke-width="1.5"/>
+<text x="84" y="491" font-size="14" fill="#F2F2F2">Wakes compute</text>
+<rect x="72" y="508" width="256" height="28" rx="6" fill="#262626" stroke="#262626" stroke-width="1.5"/>
+<text x="84" y="527" font-size="14" fill="#F2F2F2">Passes requests on</text>
+<rect x="72" y="544" width="256" height="28" rx="6" fill="#262626" stroke="#262626" stroke-width="1.5"/>
+<text x="84" y="563" font-size="14" fill="#F2F2F2">Suspends compute</text>
+<rect x="72" y="580" width="256" height="28" rx="6" fill="#262626" stroke="#262626" stroke-width="1.5"/>
+<text x="84" y="599" font-size="14" fill="#F2F2F2">Deploys hub's apps</text>
+<rect x="56" y="640" width="136" height="56" rx="10" fill="#1A1A1A" stroke="#404040" stroke-width="1.5"/>
+<text x="124.0" y="665.0" font-size="16" fill="#F2F2F2" text-anchor="middle" font-weight="600">Agent</text>
+<text x="124.0" y="685.0" font-size="14" fill="#ADADAD" text-anchor="middle">Claude Code</text>
+<rect x="208" y="640" width="136" height="56" rx="10" fill="#1A1A1A" stroke="#404040" stroke-width="1.5"/>
+<text x="276.0" y="673.0" font-size="16" fill="#F2F2F2" text-anchor="middle" font-weight="600">Home Assistant</text>
+<rect x="496" y="400" width="144" height="56" rx="10" fill="#1A1A1A" stroke="#404040" stroke-width="1.5"/>
+<text x="568.0" y="425.0" font-size="16" fill="#F2F2F2" text-anchor="middle" font-weight="600">db</text>
+<text x="568.0" y="445.0" font-size="14" fill="#ADADAD" text-anchor="middle">Postgres, Valkey</text>
+<rect x="496" y="494" width="144" height="56" rx="10" fill="#1A1A1A" stroke="#404040" stroke-width="1.5"/>
+<text x="568.0" y="519.0" font-size="16" fill="#F2F2F2" text-anchor="middle" font-weight="600">Immich</text>
+<text x="568.0" y="539.0" font-size="14" fill="#ADADAD" text-anchor="middle">photos</text>
+<text x="568" y="580" font-size="14" fill="#ADADAD" text-anchor="middle">firewall lets</text>
+<text x="568" y="598" font-size="14" fill="#ADADAD" text-anchor="middle">only hub in</text>
+<rect x="656" y="400" width="148" height="224" rx="10" fill="#1A1A1A" stroke="#404040" stroke-width="1.5"/>
+<text x="668" y="424" font-size="16" fill="#F2F2F2" font-weight="600">Job stack</text>
+<rect x="668" y="440" width="124" height="56" rx="6" fill="#262626" stroke="#262626" stroke-width="1.5"/>
+<text x="730" y="464" font-size="14" fill="#F2F2F2" text-anchor="middle" font-weight="600">runner</text>
+<text x="730" y="483" font-size="14" fill="#ADADAD" text-anchor="middle">claims jobs</text>
+<rect x="668" y="552" width="124" height="56" rx="6" fill="#262626" stroke="#262626" stroke-width="1.5"/>
+<text x="730" y="576" font-size="14" fill="#F2F2F2" text-anchor="middle" font-weight="600">app code</text>
+<text x="730" y="595" font-size="14" fill="#ADADAD" text-anchor="middle">does the work</text>
+<rect x="496" y="640" width="308" height="56" rx="10" fill="#1A1A1A" stroke="#404040" stroke-width="1.5"/>
+<text x="650.0" y="665.0" font-size="16" fill="#F2F2F2" text-anchor="middle" font-weight="600">compute program</text>
+<text x="650.0" y="685.0" font-size="14" fill="#ADADAD" text-anchor="middle">deploys compute's apps, suspends it</text>
+<path d="M200 200V360" fill="none" stroke="#39E75F" stroke-width="2.5" marker-end="url(#m)"/>
+<text x="188" y="234" font-size="14" fill="#F2F2F2" text-anchor="end">opens an app</text>
+<path d="M558 88V128" fill="none" stroke="#9A9A9A" stroke-width="1.5" marker-end="url(#q)"/>
+<text x="570" y="113" font-size="14" fill="#ADADAD">queue jobs</text>
+<path d="M320 360V184" fill="none" stroke="#9A9A9A" stroke-width="1.5" marker-end="url(#q)"/>
+<text x="332" y="234" font-size="14" fill="#ADADAD">watches</text>
+<path d="M770 440V184" fill="none" stroke="#9A9A9A" stroke-width="1.5" marker-end="url(#q)"/>
+<text x="758" y="234" font-size="14" fill="#ADADAD" text-anchor="end">claims jobs, sends results</text>
+<path d="M328 486H480" fill="none" stroke="#39E75F" stroke-width="2.5" marker-end="url(#m)" stroke-dasharray="6 5"/>
+<text x="420" y="478" font-size="14" fill="#39E75F" text-anchor="middle">Wake-on-LAN</text>
+<path d="M328 522H496" fill="none" stroke="#39E75F" stroke-width="2.5" marker-end="url(#m)"/>
+<text x="420" y="514" font-size="14" fill="#F2F2F2" text-anchor="middle">request</text>
+<path d="M328 558H432Q440 558 440 566V660Q440 668 448 668H496" fill="none" stroke="#9A9A9A" stroke-width="1.5" marker-end="url(#q)"/>
+<text x="396" y="550" font-size="14" fill="#ADADAD" text-anchor="middle">suspend</text>
+<path d="M568 494V456" fill="none" stroke="#9A9A9A" stroke-width="1.5" marker-end="url(#q)"/>
+<path d="M730 496V552" fill="none" stroke="#9A9A9A" stroke-width="1.5" marker-end="url(#q)"/>
+<text x="720" y="529" font-size="14" fill="#ADADAD" text-anchor="end">job</text>
+<rect x="24" y="804" width="200" height="56" rx="10" fill="#1A1A1A" stroke="#404040" stroke-width="1.5"/>
+<text x="124.0" y="829.0" font-size="16" fill="#F2F2F2" text-anchor="middle" font-weight="600">Anthropic</text>
+<text x="124.0" y="849.0" font-size="14" fill="#ADADAD" text-anchor="middle">Claude app connects here</text>
+<rect x="296" y="804" width="240" height="56" rx="10" fill="#1A1A1A" stroke="#404040" stroke-width="1.5"/>
+<text x="416.0" y="829.0" font-size="16" fill="#F2F2F2" text-anchor="middle" font-weight="600">GitHub</text>
+<text x="416.0" y="849.0" font-size="14" fill="#ADADAD" text-anchor="middle">apps and releases</text>
+<rect x="608" y="804" width="228" height="56" rx="10" fill="#1A1A1A" stroke="#404040" stroke-width="1.5"/>
+<text x="722.0" y="829.0" font-size="16" fill="#F2F2F2" text-anchor="middle" font-weight="600">Grafana Cloud</text>
+<text x="722.0" y="849.0" font-size="14" fill="#ADADAD" text-anchor="middle">event log</text>
+<path d="M124 696V804" fill="none" stroke="#9A9A9A" stroke-width="1.5" marker-end="url(#q)"/>
+<text x="136" y="772" font-size="14" fill="#ADADAD">Remote Control</text>
+<path d="M416 728V804" fill="none" stroke="#9A9A9A" stroke-width="1.5" marker-end="url(#q)"/>
+<text x="428" y="772" font-size="14" fill="#ADADAD">both machines pull</text>
+<path d="M722 728V804" fill="none" stroke="#9A9A9A" stroke-width="1.5" marker-end="url(#q)"/>
+<text x="734" y="772" font-size="14" fill="#ADADAD">both send</text>
+</svg>

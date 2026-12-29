@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 404" width="860" height="404" role="img" aria-labelledby="t" font-family="'Segoe UI', system-ui, sans-serif">
+<title id="t">A phone or laptop opens an app through hub, an always-on TV box, which wakes the sleeping server called compute and passes the request on. The home network also collects jobs from Cloudflare and pulls apps from GitHub.</title>
+<defs>
+<marker id="m" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="16" refX="1" refY="8" orient="auto"><path d="M0 1 13 8 0 15Z" fill="#39E75F"/></marker>
+<marker id="q" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="1" refY="5" orient="auto"><path d="M0 0 9 5 0 10Z" fill="#8C8C8C"/></marker>
+</defs>
+<rect x=".5" y=".5" width="859" height="403" rx="16" fill="#0A0A0A" stroke="#2C2C2C"/>
+<rect x="300" y="32" width="528" height="212" rx="16" fill="#101010" stroke="#2C2C2C" stroke-width="1.5"/>
+<g fill="#1A1A1A" stroke="#404040" stroke-width="1.5">
+<rect x="32" y="76" width="156" height="144" rx="12"/>
+<rect x="324" y="76" width="176" height="144" rx="12"/>
+<rect x="628" y="76" width="176" height="144" rx="12" stroke-dasharray="5 5"/>
+</g>
+<g fill="#121212" stroke="#2C2C2C" stroke-width="1.5">
+<rect x="324" y="300" width="176" height="72" rx="12"/>
+<rect x="628" y="300" width="176" height="72" rx="12"/>
+</g>
+<g fill="none" stroke="#39E75F" stroke-width="3">
+<path d="M188 148H312" marker-end="url(#m)"/>
+<path d="M500 148H616" marker-end="url(#m)"/>
+</g>
+<g fill="none" stroke="#8C8C8C" stroke-width="1.5">
+<path d="M412 244V292" marker-end="url(#q)"/>
+<path d="M716 244V292" marker-end="url(#q)"/>
+</g>
+<g fill="none" stroke="#F2F2F2" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+<rect x="82" y="104" width="40" height="26" rx="3"/><path d="M76 136H116"/><rect x="122" y="112" width="16" height="26" rx="3" fill="#1A1A1A"/>
+<rect x="388" y="116" width="48" height="20" rx="4"/><path d="M398 126H412"/>
+<rect x="692" y="100" width="48" height="18" rx="4"/><rect x="692" y="118" width="48" height="18" rx="4"/><path d="M702 109H716M702 127H716"/>
+</g>
+<circle cx="426" cy="126" r="3.5" fill="#39E75F"/>
+<g text-anchor="middle" fill="#F2F2F2" font-size="17" font-weight="600">
+<text x="110" y="176">Phone or laptop</text><text x="412" y="176">hub</text><text x="716" y="176">compute</text>
+<text x="412" y="332">Cloudflare</text><text x="716" y="332">GitHub</text>
+</g>
+<g text-anchor="middle" fill="#ADADAD" font-size="14">
+<text x="324" y="60" text-anchor="start">Home network</text>
+<text x="110" y="198">anywhere</text><text x="412" y="198">TV box, always on</text><text x="716" y="198">server, sleeps when idle</text>
+<text x="412" y="354">job queue</text><text x="716" y="354">a push deploys</text>
+<g fill="#F2F2F2"><text x="244" y="134">open an app</text><text x="560" y="134">wake, ~7 s</text><text x="560" y="172">then request</text></g>
+<text x="244" y="172">over Tailscale</text>
+<text x="424" y="275" text-anchor="start">collects jobs</text>
+<text x="728" y="275" text-anchor="start">pulls apps</text>
+</g>
+</svg>

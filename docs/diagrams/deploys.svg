@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 340" width="860" height="340" role="img" aria-labelledby="t" font-family="'Segoe UI', system-ui, sans-serif">
+<title id="t">Two ways to ship. Pushing an app makes each machine pull its own folder, decrypt the secrets and restart what changed. Tagging a version builds a release that each machine installs, going back to the old version if the new one fails to start.</title>
+<defs>
+<marker id="m" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="14" refX="11" refY="7" orient="auto"><path d="M0 1 11 7 0 13Z" fill="#39E75F"/></marker>
+<marker id="q" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0 0 9 5 0 10Z" fill="#9A9A9A"/></marker>
+</defs>
+<rect x=".5" y=".5" width="859" height="339" rx="16" fill="#0A0A0A" stroke="#2C2C2C"/>
+<text x="32" y="44" font-size="16" fill="#F2F2F2" font-weight="600">App change</text>
+<text x="32" y="200" font-size="16" fill="#F2F2F2" font-weight="600">New version of hub or compute</text>
+<rect x="32" y="60" width="184" height="72" rx="10" fill="#1A1A1A" stroke="#404040" stroke-width="1.5"/>
+<text x="124.0" y="93.0" font-size="16" fill="#F2F2F2" text-anchor="middle" font-weight="600">git push</text>
+<text x="124.0" y="113.0" font-size="14" fill="#ADADAD" text-anchor="middle">to the apps repo</text>
+<rect x="236" y="60" width="184" height="72" rx="10" fill="#1A1A1A" stroke="#404040" stroke-width="1.5"/>
+<text x="328.0" y="93.0" font-size="16" fill="#F2F2F2" text-anchor="middle" font-weight="600">Machine pulls</text>
+<text x="328.0" y="113.0" font-size="14" fill="#ADADAD" text-anchor="middle">only its own folder</text>
+<path d="M216 96H236" fill="none" stroke="#9A9A9A" stroke-width="1.5" marker-end="url(#q)"/>
+<rect x="440" y="60" width="184" height="72" rx="10" fill="#1A1A1A" stroke="#404040" stroke-width="1.5"/>
+<text x="532.0" y="93.0" font-size="16" fill="#F2F2F2" text-anchor="middle" font-weight="600">Decrypts secrets</text>
+<text x="532.0" y="113.0" font-size="14" fill="#ADADAD" text-anchor="middle">with its own key</text>
+<path d="M420 96H440" fill="none" stroke="#9A9A9A" stroke-width="1.5" marker-end="url(#q)"/>
+<rect x="644" y="60" width="184" height="72" rx="10" fill="#1A1A1A" stroke="#39E75F" stroke-width="1.5"/>
+<text x="736.0" y="93.0" font-size="16" fill="#F2F2F2" text-anchor="middle" font-weight="600">Restarts</text>
+<text x="736.0" y="113.0" font-size="14" fill="#ADADAD" text-anchor="middle">only what changed</text>
+<path d="M624 96H644" fill="none" stroke="#9A9A9A" stroke-width="1.5" marker-end="url(#q)"/>
+<rect x="32" y="216" width="184" height="72" rx="10" fill="#1A1A1A" stroke="#404040" stroke-width="1.5"/>
+<text x="124.0" y="249.0" font-size="16" fill="#F2F2F2" text-anchor="middle" font-weight="600">git tag</text>
+<text x="124.0" y="269.0" font-size="14" fill="#ADADAD" text-anchor="middle">on this repo</text>
+<rect x="236" y="216" width="184" height="72" rx="10" fill="#1A1A1A" stroke="#404040" stroke-width="1.5"/>
+<text x="328.0" y="249.0" font-size="16" fill="#F2F2F2" text-anchor="middle" font-weight="600">GitHub builds</text>
+<text x="328.0" y="269.0" font-size="14" fill="#ADADAD" text-anchor="middle">tests, then releases</text>
+<path d="M216 252H236" fill="none" stroke="#9A9A9A" stroke-width="1.5" marker-end="url(#q)"/>
+<rect x="440" y="216" width="184" height="72" rx="10" fill="#1A1A1A" stroke="#404040" stroke-width="1.5"/>
+<text x="532.0" y="249.0" font-size="16" fill="#F2F2F2" text-anchor="middle" font-weight="600">Machine installs</text>
+<text x="532.0" y="269.0" font-size="14" fill="#ADADAD" text-anchor="middle">after a checksum</text>
+<path d="M420 252H440" fill="none" stroke="#9A9A9A" stroke-width="1.5" marker-end="url(#q)"/>
+<rect x="644" y="216" width="184" height="72" rx="10" fill="#1A1A1A" stroke="#39E75F" stroke-width="1.5"/>
+<text x="736.0" y="249.0" font-size="16" fill="#F2F2F2" text-anchor="middle" font-weight="600">Runs it</text>
+<text x="736.0" y="269.0" font-size="14" fill="#ADADAD" text-anchor="middle">or puts the old one back</text>
+<path d="M624 252H644" fill="none" stroke="#9A9A9A" stroke-width="1.5" marker-end="url(#q)"/>
+<text x="32" y="314" font-size="14" fill="#ADADAD">compute does both the next time it is awake.</text>
+</svg>

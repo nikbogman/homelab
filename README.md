@@ -19,6 +19,8 @@ I wanted to host my photos and apps at home and reach them from anywhere, withou
 
 So the server sleeps, and a small TV box that is always on wakes it when something needs it.
 
+![The server at home sleeps while idle. When a phone opens an app, an always-on TV box wakes the server, and about seven seconds later the photos come back through the box.](docs/diagrams/wake.svg)
+
 ## What it does
 
 - **Wakes when I open an app.** The TV box holds the request, wakes the server and passes the request on, in about 7 seconds.
@@ -30,13 +32,8 @@ So the server sleeps, and a small TV box that is always on wakes it when somethi
 
 ## How it works
 
-![A phone or laptop sends a request to the hub program, which wakes compute and passes the request to its apps. Hub also runs Home Assistant and a coding agent, serves the control page, and watches a job queue on Cloudflare. Both machines pull their apps from GitHub and send events to Grafana Cloud.](docs/architecture.svg)
-
-| Machine | Hardware | Job |
-|---|---|---|
-| **hub** | H96 Max TV box | Always on. Wakes compute, passes requests to it and runs small apps such as Home Assistant |
-| **compute** | Ryzen 3 3250U, 8 GB RAM | Sleeps until needed. Runs the heavy apps, such as Immich for photos |
+![A phone or laptop opens an app through hub, an always-on TV box, which wakes the sleeping server called compute and passes the request on. The home network also collects jobs from Cloudflare and pulls apps from GitHub.](docs/diagrams/overview.svg)
 
 Each machine runs one Go program. The apps are Docker Compose projects in a separate private repo, and everything is reached over Tailscale.
 
-Read more in [Architecture](docs/architecture.md) and [Setup](docs/setup.md). [Design decisions](DESIGN.md) explains why it is built this way.
+[Architecture](docs/architecture.md) shows every component and how jobs and deploys work. Read more in [Setup](docs/setup.md). [Design decisions](DESIGN.md) explains why it is built this way.
