@@ -67,7 +67,7 @@ Each SVG in `docs/diagrams/` is hand-edited and explains one thing.
 |---|---|---|
 | `wake.svg` | The server asleep, woken and awake | README |
 | `overview.svg` | The main parts | README |
-| `architecture.svg` | Every component | `docs/architecture.md` |
+| `architecture.svg` | Every component, but not what each one does step by step | `docs/architecture.md` |
 | `sleep.svg` | One request, until the server sleeps again | `docs/architecture.md` |
 | `jobs.svg` | A Job from Cloudflare and back | `docs/architecture.md` |
 | `deploys.svg` | App changes and releases | `docs/architecture.md` |
@@ -79,5 +79,5 @@ GitHub shows them about 830px wide, so keep the viewBox near 860 and text at 14 
 Render one before committing, with the window set to its viewBox size, then read the PNG:
 
 ```sh
-"/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" --headless=new --disable-gpu --hide-scrollbars --window-size=860,932 --screenshot="$SCRATCH/arch.png" "file:///C:/Users/nikbogman/dev/metal/docs/diagrams/architecture.svg"
+"/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" --headless=new --disable-gpu --hide-scrollbars --window-size=860,656 --screenshot="$SCRATCH/arch.png" "file:///C:/Users/nikbogman/dev/metal/docs/diagrams/architecture.svg"
 ```

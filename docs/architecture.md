@@ -2,7 +2,7 @@
 
 Two machines share one home network, each running a Go program named after it. The hub program decides when compute is awake, and compute does the heavy work.
 
-![The full homelab. Hub runs one program that serves the control page, watches for jobs, wakes compute, passes requests on, suspends compute and deploys apps, next to Home Assistant and a coding agent. Compute runs Immich, its databases, job stacks and the compute program. Cloudflare holds the jobs, and both machines use GitHub and Grafana Cloud.](diagrams/architecture.svg)
+![A phone or laptop reaches hub, an always-on TV box, over Tailscale. Hub runs the hub program, Claude Code and Home Assistant, and wakes compute, a server that sleeps when idle. Compute runs the compute program, Immich, Postgres, Valkey and a job stack made of runner and app code. Outside the home, Cloudflare has the cloud apps and homelab-jobs, and both machines use GitHub and Grafana Cloud.](diagrams/architecture.svg)
 
 | Machine | Hardware | Runs |
 |---|---|---|
