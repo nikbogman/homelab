@@ -113,7 +113,7 @@
 <rect x="650" y="808" width="116" height="64" rx="10" fill="#303030" stroke="#8A8A8A" stroke-width="1.5"/>
 <g transform="translate(660 827) scale(1.08)" fill="none" stroke="#F2F2F2" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6L2 12L8 18M16 6L22 12L16 18M14 4L10 20"/></g>
 <text x="698" y="838" font-size="16" fill="#F2F2F2" font-weight="600">worker</text>
-<text x="698" y="857" font-size="14" fill="#ADADAD">your code</text>
+<text x="698" y="857" font-size="14" fill="#ADADAD">process</text>
 <path d="M694 764V806" fill="none" stroke="#9A9A9A" stroke-width="1.5" marker-end="url(#q)"/>
 <text x="686" y="790" font-size="14" fill="#ADADAD" text-anchor="end">job</text>
 <path d="M718 808V766" fill="none" stroke="#9A9A9A" stroke-width="1.5" marker-end="url(#q)"/>
