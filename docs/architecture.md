@@ -2,7 +2,7 @@
 
 Two machines share one home network, each running a Go program named after it. The hub program decides when compute is awake, and compute does the heavy work.
 
-![A phone or laptop reaches hub, an always-on TV box, over Tailscale. Hub runs the hub program, Claude Code and Home Assistant, and wakes compute, a server that sleeps when idle. Compute runs the compute program, Immich, Postgres, Valkey and a job stack made of runner and app code. Outside the home, Cloudflare has the cloud apps and homelab-jobs, and both machines use GitHub and Grafana Cloud.](diagrams/architecture.svg)
+![The processes and containers on each machine. On hub, an always-on TV box, the hub program runs as a normal process and starts stacks in Docker. On compute, a server that sleeps when idle, the compute program does the same. An app stack is one or more containers. A job stack is one container with two processes, where runner takes a job from homelab-jobs on Cloudflare, hands it to the worker and gets the result back.](diagrams/architecture.svg)
 
 | Machine | Hardware | Runs |
 |---|---|---|
@@ -49,8 +49,8 @@ A Job is work that an app on Cloudflare needs done at home. Every connection sta
 
 1. The app adds a Job to [homelab-jobs](../deployments/homelab-jobs), a Cloudflare Worker, using the [`@homelab/jobs`](../packages/jobs) package.
 2. The hub program sees the Job over a WebSocket, wakes compute and keeps it awake.
-3. [`runner`](../cmd/runner/main.go), inside the stack, claims the Job and passes it to the app's own code as one line of JSON.
-4. The code answers with one line of JSON, and the app on Cloudflare reads the result.
+3. [`runner`](../cmd/runner/main.go) claims the Job. It is the first process in the stack's container and starts the app's own code, the worker, as a second process beside it. It passes the Job to the worker as one line of JSON.
+4. The worker answers with one line of JSON, and the app on Cloudflare reads the result.
 
 `runner` handles leases and retries. A Job that fails five times is marked dead.
 
