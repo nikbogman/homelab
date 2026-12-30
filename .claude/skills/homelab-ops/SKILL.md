@@ -72,12 +72,12 @@ Each SVG in `docs/diagrams/` is hand-edited and explains one thing.
 | `jobs.svg` | A Job from Cloudflare and back | `docs/architecture.md` |
 | `deploys.svg` | App changes and releases | `docs/architecture.md` |
 
-Boxes are only for places (a machine, a network, Cloudflare), processes, containers and stacks, and `architecture.svg` has a key for the last three. Draw every other part as a line icon, or its real logo from Simple Icons (CC0), with its name beside it. In `overview.svg` each main part has its own box.
+Boxes are only for places (a machine, a network, Cloudflare), processes and their parts, containers and stacks, and `architecture.svg` has a key for all but places. Draw every other part as a line icon, or its real logo from Simple Icons (CC0), with its name beside it. In `overview.svg` each main part has its own box.
 
 GitHub shows them about 830px wide, so keep the viewBox near 860 and text at 14 or more. No project title inside, green only for the main path or an awake server, and no crossing lines or labels on borders. Update the image's alt text with its `<title>`.
 
 Render one before committing, with the window set to its viewBox size, then read the PNG:
 
 ```sh
-"/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" --headless=new --disable-gpu --hide-scrollbars --window-size=860,744 --screenshot="$SCRATCH/arch.png" "file:///C:/Users/nikbogman/dev/metal/docs/diagrams/architecture.svg"
+"/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" --headless=new --disable-gpu --hide-scrollbars --window-size=860,1000 --screenshot="$SCRATCH/arch.png" "file:///C:/Users/nikbogman/dev/metal/docs/diagrams/architecture.svg"
 ```

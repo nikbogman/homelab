@@ -2,7 +2,7 @@
 
 Two machines share one home network, each running a Go program named after it. The hub program decides when compute is awake, and compute does the heavy work.
 
-![The processes and containers on each machine. On hub, an always-on TV box, the hub program runs as a normal process and starts stacks in Docker. On compute, a server that sleeps when idle, the compute program does the same. An app stack is one or more containers. A job stack is one container with two processes, where runner takes a job from homelab-jobs on Cloudflare, hands it to the worker and gets the result back.](diagrams/architecture.svg)
+![The processes and containers on each machine. A phone or laptop reaches hub, an always-on TV box. The hub program is one Go process that passes requests on to stacks on compute, wakes compute, asks it to suspend when idle, watches for jobs, serves the control page and deploys its own stacks. Compute, a server that sleeps when idle, runs the compute program and its stacks in Docker. In a job stack, one container has two processes, where runner takes jobs from homelab-jobs on Cloudflare and passes them to the worker. Both programs pull from GitHub and send events to Grafana Cloud.](diagrams/architecture.svg)
 
 | Machine | Hardware | Runs |
 |---|---|---|
